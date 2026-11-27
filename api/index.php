@@ -1096,6 +1096,99 @@ switch ($action) {
         }
         break;
 
+    case 'duplicateproduct':
+        if ($method !== 'POST') jsonError('Method POST required', 405);
+        $currentUser = requireAuth($pdo, 'admin');
+
+        $sourceId = trim($input['id'] ?? '');
+        if (empty($sourceId)) {
+            jsonError('ID produk asal wajib diisi');
+        }
+
+        $srcStmt = $pdo->prepare("SELECT * FROM products WHERE id = ? LIMIT 1");
+        $srcStmt->execute([$sourceId]);
+        $src = $srcStmt->fetch();
+        if (!$src) {
+            jsonError('Produk asal tidak ditemukan', 404);
+        }
+
+        try {
+            $pdo->beginTransaction();
+
+            // Generate unique new product ID
+            if (preg_match('/^[0-9]+$/', $sourceId)) {
+                $maxId = (int)$pdo->query("SELECT MAX(CAST(id AS UNSIGNED)) FROM products WHERE id REGEXP '^[0-9]+$'")->fetchColumn();
+                $newId = (string)($maxId + 1);
+            } else {
+                $baseId = preg_replace('/-COPY[0-9]*$/i', '', $sourceId);
+                $baseId = substr($baseId, 0, 40);
+                $suffix = '-COPY';
+                $counter = 1;
+                $checkStmt = $pdo->prepare("SELECT COUNT(*) FROM products WHERE id = ?");
+                do {
+                    $candidate = $counter === 1 ? ($baseId . $suffix) : ($baseId . $suffix . $counter);
+                    $checkStmt->execute([$candidate]);
+                    $exists = (bool)$checkStmt->fetchColumn();
+                    $counter++;
+                } while ($exists);
+                $newId = $candidate;
+            }
+
+            $newName = trim($src['name']) . ' (Copy)';
+
+            $insProd = $pdo->prepare("
+                INSERT INTO products (
+                    id, name, category, status, price, cogs, stock, featured, has_variant, image, description
+                ) VALUES (
+                    :id, :name, :category, :status, :price, :cogs, :stock, :featured, :has_variant, :image, :description
+                )
+            ");
+            $insProd->execute([
+                ':id'          => $newId,
+                ':name'        => $newName,
+                ':category'    => $src['category'],
+                ':status'      => $src['status'],
+                ':price'       => $src['price'],
+                ':cogs'        => $src['cogs'],
+                ':stock'       => $src['stock'],
+                ':featured'    => $src['featured'],
+                ':has_variant' => $src['has_variant'],
+                ':image'       => $src['image'],
+                ':description' => $src['description']
+            ]);
+
+            // Copy product options / variants
+            $copyOpt = $pdo->prepare("
+                INSERT INTO product_options (
+                    product_id, group_name, option_name, price_add, is_default, is_required, sort_order, status
+                )
+                SELECT :new_id, group_name, option_name, price_add, is_default, is_required, sort_order, status
+                FROM product_options
+                WHERE product_id = :src_id
+            ");
+            $copyOpt->execute([':new_id' => $newId, ':src_id' => $sourceId]);
+
+            // Copy product recipes (BOM)
+            $copyRec = $pdo->prepare("
+                INSERT INTO product_recipes (product_id, ingredient_id, quantity)
+                SELECT :new_id, ingredient_id, quantity
+                FROM product_recipes
+                WHERE product_id = :src_id
+            ");
+            $copyRec->execute([':new_id' => $newId, ':src_id' => $sourceId]);
+
+            $pdo->commit();
+            jsonSuccess([
+                'message' => 'Produk berhasil diduplikasi beserta varian & resepnya',
+                'id'      => $newId,
+                'name'    => $newName
+            ]);
+        } catch (Exception $e) {
+            $pdo->rollBack();
+            jsonError('Gagal menduplikasi produk: ' . $e->getMessage(), 500);
+        }
+        break;
+
     // ---------------------------------------------------------
     // 7. UPDATE ORDER STATUS
     // ---------------------------------------------------------

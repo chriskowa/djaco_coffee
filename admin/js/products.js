@@ -127,6 +127,9 @@
                 <button class="btn btn-outline btn-sm" onclick="openRecipeModal('${esc(p.id)}')" title="Atur racikan resep & hitung HPP otomatis" style="border-color: var(--gold); color: var(--coffee); padding:5px 9px;">
                   <i class="fa-solid fa-scale-balanced"></i> Resep
                 </button>
+                <button class="btn btn-outline btn-sm" onclick="duplicateProduct('${esc(p.id)}')" title="Duplikat produk (beserta varian & resep)" style="border-color: #93c5fd; color: #1d4ed8; padding:5px 9px;">
+                  <i class="fa-regular fa-copy"></i>
+                </button>
                 <button class="btn btn-outline btn-sm" onclick="openEditProductModal('${esc(p.id)}')" title="Edit produk" style="padding:5px 9px;">
                   <i class="fa-regular fa-pen-to-square"></i>
                 </button>
@@ -257,9 +260,10 @@
               </div>
               
               <div class="product-card-actions">
-                <button class="btn btn-outline btn-sm" onclick="openRecipeModal('${p.id}')" title="Atur racikan resep & hitung HPP otomatis" style="border-color: var(--gold); color: var(--coffee);"><i class="fa-solid fa-scale-balanced"></i> Resep BOM</button>
-                <button class="btn btn-outline btn-sm" onclick="openEditProductModal('${p.id}')"><i class="fa-regular fa-pen-to-square"></i> Edit</button>
-                <button class="btn btn-danger btn-sm" onclick="deleteProduct('${p.id}')"><i class="fa-regular fa-trash-can"></i> Hapus</button>
+                <button class="btn btn-outline btn-sm" onclick="openRecipeModal('${esc(p.id)}')" title="Atur racikan resep & hitung HPP otomatis" style="border-color: var(--gold); color: var(--coffee);"><i class="fa-solid fa-scale-balanced"></i> Resep</button>
+                <button class="btn btn-outline btn-sm" onclick="duplicateProduct('${esc(p.id)}')" title="Duplikat produk (beserta varian & resep)" style="border-color: #93c5fd; color: #1d4ed8;"><i class="fa-regular fa-copy"></i> Duplikat</button>
+                <button class="btn btn-outline btn-sm" onclick="openEditProductModal('${esc(p.id)}')"><i class="fa-regular fa-pen-to-square"></i> Edit</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteProduct('${esc(p.id)}')"><i class="fa-regular fa-trash-can"></i> Hapus</button>
               </div>
             </div>
           </div>
@@ -280,6 +284,28 @@
       });
 
       renderProductsGrid(filtered);
+    }
+
+    async function duplicateProduct(productId) {
+      const p = products.find(prod => String(prod.id) === String(productId));
+      const label = p ? p.name : productId;
+      if (!confirm(`Duplikat produk "${label}" beserta varian & resepnya?`)) return;
+
+      const card = document.getElementById(`product-card-${productId}`);
+      if (card) card.style.opacity = '0.5';
+
+      try {
+        const res = await apiPost('duplicateproduct', { id: productId });
+        showToast(res.message || `Produk "${label}" berhasil diduplikasi`);
+        await reloadData();
+        if (res && res.id) {
+          openEditProductModal(res.id);
+        }
+      } catch (err) {
+        console.error(err);
+        showToast(err.message || 'Gagal menduplikasi produk', true);
+        if (card) card.style.opacity = '1';
+      }
     }
 
     async function deleteProduct(productId) {
