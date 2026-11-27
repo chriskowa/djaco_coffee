@@ -127,8 +127,8 @@
                 <button class="btn btn-outline btn-sm" onclick="openRecipeModal('${esc(p.id)}')" title="Atur racikan resep & hitung HPP otomatis" style="border-color: var(--gold); color: var(--coffee); padding:5px 9px;">
                   <i class="fa-solid fa-scale-balanced"></i> Resep
                 </button>
-                <button class="btn btn-outline btn-sm" onclick="duplicateProduct('${esc(p.id)}')" title="Duplikat produk (beserta varian & resep)" style="border-color: #93c5fd; color: #1d4ed8; padding:5px 9px;">
-                  <i class="fa-regular fa-copy"></i>
+                <button class="btn btn-outline btn-sm" onclick="duplicateProduct('${esc(p.id)}')" title="Duplikat produk (beserta varian & resep)" style="border-color: #93c5fd; color: #1d4ed8; padding:5px 9px; font-weight:700;">
+                  <i class="fa-regular fa-copy"></i> Duplikat
                 </button>
                 <button class="btn btn-outline btn-sm" onclick="openEditProductModal('${esc(p.id)}')" title="Edit produk" style="padding:5px 9px;">
                   <i class="fa-regular fa-pen-to-square"></i>
@@ -366,8 +366,8 @@
     }
 
     function openEditProductModal(productId) {
-      currentEditProductId = productId;
-      const p = products.find(prod => prod.id === productId);
+      currentEditProductId = String(productId);
+      const p = products.find(prod => String(prod.id) === String(productId));
       if (!p) return;
 
       document.getElementById('productModalTitle').innerText = `Edit Produk: ${p.name}`;
@@ -416,7 +416,7 @@
       const hasVar = p.hasVariant || false;
       document.getElementById('prod-has-variant').checked = hasVar;
 
-      const optionsList = productOptions.filter(o => o.productId === p.id);
+      const optionsList = productOptions.filter(o => String(o.productId) === String(p.id));
 
       const grouped = {};
       optionsList.forEach(o => {
@@ -633,3 +633,8 @@
         submitBtn.disabled = false;
       }
     }
+
+    window.setProductsViewMode = setProductsViewMode;
+    window.duplicateProduct = duplicateProduct;
+    window.openEditProductModal = openEditProductModal;
+    window.deleteProduct = deleteProduct;

@@ -40,7 +40,16 @@
       }
 
       /* Normal 58mm Thermal Receipt Printing */
+      body:not(.printing-report) {
+        display: block !important;
+        min-height: auto !important;
+        height: auto !important;
+      }
+
       body:not(.printing-report) .no-print,
+      body:not(.printing-report) #adminAppContainer,
+      body:not(.printing-report) .admin-container,
+      body:not(.printing-report) .toast,
       body:not(.printing-report) aside.sidebar,
       body:not(.printing-report) header.content-header,
       body:not(.printing-report) .tab-section,
@@ -51,21 +60,32 @@
 
       body:not(.printing-report) .modal-overlay#invoiceModalOverlay {
         position: static !important;
+        inset: auto !important;
         background: transparent !important;
         backdrop-filter: none !important;
         padding: 0 !important;
+        margin: 0 !important;
         display: block !important;
         opacity: 1 !important;
+        overflow: visible !important;
       }
 
       body:not(.printing-report) .modal-overlay#invoiceModalOverlay .modal-box {
         box-shadow: none !important;
         border: none !important;
+        border-radius: 0 !important;
         width: 58mm !important;
         max-width: 58mm !important;
+        max-height: none !important;
+        height: auto !important;
+        overflow: visible !important;
         margin: 0 !important;
         padding: 0 !important;
         transform: none !important;
+      }
+
+      body:not(.printing-report) .modal-overlay#invoiceModalOverlay .modal-body {
+        padding: 0 !important;
       }
 
       body:not(.printing-report) #printArea {
@@ -82,11 +102,13 @@
 
       body:not(.printing-report) .qrbox {
         border: none !important;
+        padding: 4px 0 !important;
         margin-top: 5mm !important;
       }
 
       body:not(.printing-report) .qrbox img {
-        width: 38mm !important;
+        width: 42mm !important;
+        border-radius: 0 !important;
       }
 
       /* Comprehensive Financial Report Printing (A4 / Document Mode) */

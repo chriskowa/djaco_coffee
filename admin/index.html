@@ -18,9 +18,9 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <!-- Modular Stylesheets -->
-  <link rel="stylesheet" href="/admin/css/admin-base.css?v=6.3.5">
-  <link rel="stylesheet" href="/admin/css/pos.css?v=6.3.5">
-  <link rel="stylesheet" href="/admin/css/receipt.css?v=6.3.5">
+  <link rel="stylesheet" href="/admin/css/admin-base.css?v=6.3.7">
+  <link rel="stylesheet" href="/admin/css/pos.css?v=6.3.7">
+  <link rel="stylesheet" href="/admin/css/receipt.css?v=6.3.7">
 </head>
 
 <body>
@@ -2175,23 +2175,25 @@
 
           <div class="qrbox" id="adminInvoiceQrBox"
             style="text-align: center; margin-top: 15px; border:1px solid var(--border); border-radius:18px; padding:16px; background:#fff;">
-            <div class="qris-title" style="font-weight:800; font-size:16px; color:var(--coffee);">DJACO KAFE</div>
-            <div class="muted" style="font-size: 11px; color: #795d48; margin-top:2px;">NMID: ID1026526313303<br>Total
+            <div class="qris-title" style="font-weight:800; font-size:16px; color:var(--coffee);">DJACO COFFEE</div>
+            <div class="muted" style="font-size: 11px; color: #795d48; margin-top:2px;">NMID: ID1026536610425<br>Total
               Pembayaran: <b id="adminQrisAmount">Rp0</b></div>
             <img id="adminQrisImg" alt="QRIS dinamis DjaCo"
-              style="width: 220px; max-width: 100%; border-radius: 12px; margin-top: 10px;" />
+              style="width: 240px; max-width: 100%; border-radius: 0; margin-top: 10px; image-rendering: pixelated; background: #fff;" />
           </div>
         </div>
 
         <div class="no-print"
           style="display: flex; flex-direction: column; gap: 10px; margin-top: 20px; border-top: 1px solid var(--border); padding-top: 15px;">
-          <button class="btn btn-primary" onclick="window.print()"><i class="fa-solid fa-print"></i> Cetak Struk
-            (58mm)</button>
-          <button class="btn btn-outline" id="adminDownloadQrisBtn" onclick="downloadAdminQris()"><i
-              class="fa-solid fa-download"></i> Download QRIS</button>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <button type="button" class="btn btn-primary" onclick="printAdminReceipt()"><i class="fa-solid fa-print"></i> Cetak Struk</button>
+            <button type="button" class="btn btn-outline" id="adminDownloadReceiptBtn" onclick="downloadAdminReceiptImage()" style="border-color: var(--coffee); color: var(--coffee); font-weight: 700;"><i class="fa-solid fa-file-arrow-down"></i> Download Struk</button>
+          </div>
+          <button type="button" class="btn btn-outline" id="adminDownloadQrisBtn" onclick="downloadAdminQris()"><i
+              class="fa-solid fa-qrcode"></i> Download QRIS (PNG)</button>
           <a class="btn btn-success" id="adminWaLink" target="_blank" style="text-decoration: none;"><i
               class="fa-brands fa-whatsapp"></i> Kirim Struk via WhatsApp</a>
-          <button class="btn btn-outline" id="adminDeleteOrderBtn" onclick="deleteCurrentModalOrder()" style="border-color:var(--danger); color:var(--danger); background:#fff5f5; margin-top: 6px;"><i
+          <button type="button" class="btn btn-outline" id="adminDeleteOrderBtn" onclick="deleteCurrentModalOrder()" style="border-color:var(--danger); color:var(--danger); background:#fff5f5; margin-top: 6px;"><i
               class="fa-solid fa-trash"></i> Hapus Transaksi Ini</button>
         </div>
       </div>
@@ -2306,17 +2308,18 @@
   </div>
 
   <!-- Modular Scripts with Cache-Busting Version -->
-  <script src="/admin/js/config.js?v=6.3.3"></script>
-  <script src="/admin/js/api.js?v=6.3.3"></script>
-  <script src="/admin/js/dashboard.js?v=6.3.3"></script>
-  <script src="/admin/js/pos.js?v=6.3.3"></script>
-  <script src="/admin/js/orders.js?v=6.3.3"></script>
-  <script src="/admin/js/products.js?v=6.3.6"></script>
-  <script src="/admin/js/ingredients.js?v=6.3.4"></script>
-  <script src="/admin/js/expenses.js?v=6.3.3"></script>
-  <script src="/admin/js/debts.js?v=6.3.3"></script>
-  <script src="/admin/js/reports.js?v=6.3.3"></script>
-  <script src="/admin/js/app.js?v=6.3.3"></script>
+  <script src="/assets/js/qrcode-gen.js?v=6.3.7"></script>
+  <script src="/admin/js/config.js?v=6.3.7"></script>
+  <script src="/admin/js/api.js?v=6.3.7"></script>
+  <script src="/admin/js/dashboard.js?v=6.3.7"></script>
+  <script src="/admin/js/pos.js?v=6.3.7"></script>
+  <script src="/admin/js/orders.js?v=6.3.7"></script>
+  <script src="/admin/js/products.js?v=6.3.7"></script>
+  <script src="/admin/js/ingredients.js?v=6.3.7"></script>
+  <script src="/admin/js/expenses.js?v=6.3.7"></script>
+  <script src="/admin/js/debts.js?v=6.3.7"></script>
+  <script src="/admin/js/reports.js?v=6.3.7"></script>
+  <script src="/admin/js/app.js?v=6.3.7"></script>
 </body>
 
 </html>

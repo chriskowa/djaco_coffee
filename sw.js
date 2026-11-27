@@ -1,7 +1,8 @@
-const CACHE_NAME = 'djaco-pwa-v1';
+const CACHE_NAME = 'djaco-pwa-v2';
 const APP_SHELL = [
   '/',
   '/index.html',
+  '/assets/js/qrcode-gen.js',
   '/manifest.webmanifest',
   '/offline.html',
   '/assets/icon-192.png',
