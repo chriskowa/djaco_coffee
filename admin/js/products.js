@@ -1,4 +1,20 @@
 // ---------------- PRODUCTS TAB RENDERERS ----------------
+    let productsViewMode = localStorage.getItem('djaco_products_view') || 'grid';
+
+    function updateProductsViewToggleUI() {
+      const btnGrid = document.getElementById('btnProductsViewGrid');
+      const btnList = document.getElementById('btnProductsViewList');
+      if (btnGrid) btnGrid.classList.toggle('active', productsViewMode === 'grid');
+      if (btnList) btnList.classList.toggle('active', productsViewMode === 'list');
+    }
+
+    function setProductsViewMode(mode) {
+      productsViewMode = mode === 'list' ? 'list' : 'grid';
+      localStorage.setItem('djaco_products_view', productsViewMode);
+      updateProductsViewToggleUI();
+      filterProducts();
+    }
+
     function populateCategoryFilter() {
       const filterSelect = document.getElementById('productCategoryFilter');
       const cats = [...new Set(products.map(p => p.category))].filter(Boolean);
@@ -12,9 +28,151 @@
       }
     }
 
+    function computeProductMetrics(p) {
+      const prodRecipes = recipes.filter(r => String(r.productId) === String(p.id));
+      const recipeCogs = prodRecipes.reduce((s, r) => s + (Number(r.subtotalCost) || (Number(r.quantity) * Number(r.costPerUnit) || 0)), 0);
+      const effectiveCogs = recipeCogs > 0 ? recipeCogs : Number(p.cogs || 0);
+      const price = Number(p.price || 0);
+      const grossProfit = price - effectiveCogs;
+      const marginPct = price > 0 ? Math.round((grossProfit / price) * 100) : 0;
+      return { prodRecipes, recipeCogs, effectiveCogs, price, grossProfit, marginPct };
+    }
+
+    function renderProductsListTable(productsToRender, container) {
+      container.className = 'products-list-view';
+
+      const rowsHtml = productsToRender.map(p => {
+        let stockClass = 'stock-ok';
+        let stockText = `${p.stock}`;
+        if (p.stock === 0) {
+          stockClass = 'stock-empty';
+          stockText = 'Habis';
+        } else if (p.stock <= 5) {
+          stockClass = 'stock-low';
+          stockText = `${p.stock} (Kritis)`;
+        }
+
+        const isInactive = String(p.status).toLowerCase() !== 'active';
+        const statusBadge = isInactive
+          ? `<span style="font-size:10px; font-weight:700; background:var(--danger-bg); color:var(--danger); padding:1px 6px; border-radius:6px;">${esc(p.status)}</span>`
+          : '';
+        const featuredBadge = p.featured
+          ? `<span style="font-size:10px; font-weight:700; background:#fef3c7; color:#b45309; padding:1px 6px; border-radius:6px;"><i class="fa-solid fa-star" style="font-size:9px;"></i> Featured</span>`
+          : '';
+
+        const optionsList = productOptions.filter(o => o.productId === p.id && String(o.status).toLowerCase() !== 'inactive');
+        const groups = [...new Set(optionsList.map(o => o.group))];
+        const variantsMeta = (p.hasVariant || groups.length > 0)
+          ? `<span style="font-size:11px; color:#b57a26;"><i class="fa-solid fa-cube"></i> ${esc(groups.join(', '))}</span>`
+          : '';
+
+        const thumbStyle = p.image
+          ? `background-image: url('${p.image}');`
+          : `background-image: linear-gradient(135deg, #efe0c8, #d9b98c);`;
+        const thumbIcon = p.image ? '' : `<i class="fa-solid fa-mug-hot" style="font-size:16px; color:rgba(59,31,18,0.35);"></i>`;
+
+        const { prodRecipes, effectiveCogs, grossProfit, marginPct } = computeProductMetrics(p);
+
+        const cogsHtml = effectiveCogs > 0
+          ? `<div style="font-weight:700; color:var(--coffee);">${rupiah(effectiveCogs)}</div>
+             <div style="font-size:10px; color:${prodRecipes.length > 0 ? 'var(--success)' : '#8c7365'};">
+               ${prodRecipes.length > 0 ? `<i class="fa-solid fa-link"></i> Resep (${prodRecipes.length} bahan)` : 'HPP Manual'}
+             </div>`
+          : `<span style="font-size:11px; color:#b57a26; font-weight:600;">Belum diset</span>`;
+
+        let profitClass = 'positive';
+        if (grossProfit < 0) profitClass = 'negative';
+        else if (marginPct < 30) profitClass = 'low';
+
+        const profitHtml = effectiveCogs > 0
+          ? `<div style="font-weight:800; color:${grossProfit < 0 ? 'var(--danger)' : 'var(--success)'};">${rupiah(grossProfit)}</div>
+             <span class="profit-pill ${profitClass}">Margin ${marginPct}%</span>`
+          : `<div style="font-weight:700; color:#8c7365;">${rupiah(grossProfit)}</div>
+             <span style="font-size:10px; color:#a68c77;">HPP belum diisi</span>`;
+
+        return `
+          <tr id="product-card-${esc(p.id)}">
+            <td>
+              <div style="display:flex; align-items:center; gap:10px;">
+                <div class="prod-list-thumb" style="${thumbStyle}">${thumbIcon}</div>
+                <div style="min-width:0;">
+                  <div style="font-weight:700; color:var(--dark); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <span>${esc(p.name)}</span>
+                    ${featuredBadge}
+                    ${statusBadge}
+                  </div>
+                  <div style="font-size:11px; color:#8c7365; display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:2px;">
+                    <span>${esc(p.category || '-')}</span>
+                    <span style="opacity:0.5;">&bull;</span>
+                    <span style="font-family:monospace;">${esc(p.id)}</span>
+                    ${variantsMeta ? `<span style="opacity:0.5;">&bull;</span>${variantsMeta}` : ''}
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td style="text-align:center;">
+              <span class="badge-stock ${stockClass}">${stockText}</span>
+            </td>
+            <td class="num-col" style="font-weight:800; color:var(--dark);">
+              ${rupiah(p.price)}
+            </td>
+            <td class="num-col">
+              ${cogsHtml}
+            </td>
+            <td class="num-col">
+              ${profitHtml}
+            </td>
+            <td style="text-align:right; white-space:nowrap;">
+              <div style="display:inline-flex; gap:6px; align-items:center;">
+                <button class="btn btn-outline btn-sm" onclick="openRecipeModal('${esc(p.id)}')" title="Atur racikan resep & hitung HPP otomatis" style="border-color: var(--gold); color: var(--coffee); padding:5px 9px;">
+                  <i class="fa-solid fa-scale-balanced"></i> Resep
+                </button>
+                <button class="btn btn-outline btn-sm" onclick="openEditProductModal('${esc(p.id)}')" title="Edit produk" style="padding:5px 9px;">
+                  <i class="fa-regular fa-pen-to-square"></i>
+                </button>
+                <button class="btn btn-danger btn-sm" onclick="deleteProduct('${esc(p.id)}')" title="Hapus produk" style="padding:5px 9px;">
+                  <i class="fa-regular fa-trash-can"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="products-table-panel">
+          <div class="products-table-wrap">
+            <table class="products-table">
+              <thead>
+                <tr>
+                  <th>Produk</th>
+                  <th style="text-align:center;">Stok</th>
+                  <th class="num-col">Harga Jual</th>
+                  <th class="num-col">HPP / COGS</th>
+                  <th class="num-col">Profit & Margin</th>
+                  <th style="text-align:right;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml}
+              </tbody>
+            </table>
+          </div>
+          <div style="padding:10px 16px; background:var(--cream); border-top:1px solid var(--border); font-size:12px; color:#795d48; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <span>Menampilkan <b>${productsToRender.length}</b> produk</span>
+            <span style="font-size:11px;">*Profit dihitung dari Harga Jual dikurangi HPP Resep (atau HPP manual jika resep belum diatur)</span>
+          </div>
+        </div>
+      `;
+    }
+
     function renderProductsGrid(productsToRender = products) {
+      updateProductsViewToggleUI();
       const container = document.getElementById('products-list-container');
+      if (!container) return;
+
       if (productsToRender.length === 0) {
+        container.className = productsViewMode === 'list' ? 'products-list-view' : 'products-grid';
         container.innerHTML = `
           <div class="panel" style="grid-column: 1/-1; text-align: center; color: #8c7365; padding: 40px;">
             <i class="fa-solid fa-mug-hot" style="font-size: 36px; margin-bottom: 12px; opacity: 0.5;"></i>
@@ -24,6 +182,12 @@
         return;
       }
 
+      if (productsViewMode === 'list') {
+        renderProductsListTable(productsToRender, container);
+        return;
+      }
+
+      container.className = 'products-grid';
       container.innerHTML = productsToRender.map(p => {
         let stockClass = 'stock-ok';
         let stockText = `Stok: ${p.stock}`;
@@ -48,11 +212,7 @@
         const fallbackContent = p.image ? '' : `<i class="fa-solid fa-mug-hot" style="font-size:42px; color:rgba(59,31,18,0.25);"></i>`;
 
         // Calculate Recipe BOM and Margin
-        const prodRecipes = recipes.filter(r => String(r.productId) === String(p.id));
-        const recipeCogs = prodRecipes.reduce((s, r) => s + (Number(r.subtotalCost) || (Number(r.quantity) * Number(r.costPerUnit) || 0)), 0);
-        const effectiveCogs = recipeCogs > 0 ? recipeCogs : Number(p.cogs || 0);
-        const grossProfit = Number(p.price || 0) - effectiveCogs;
-        const marginPct = Number(p.price || 0) > 0 ? Math.round((grossProfit / Number(p.price)) * 100) : 0;
+        const { prodRecipes, effectiveCogs, grossProfit, marginPct } = computeProductMetrics(p);
 
         return `
           <div class="product-card" id="product-card-${p.id}">

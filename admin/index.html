@@ -18,9 +18,9 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <!-- Modular Stylesheets -->
-  <link rel="stylesheet" href="/admin/css/admin-base.css?v=6.3.4">
-  <link rel="stylesheet" href="/admin/css/pos.css?v=6.3.4">
-  <link rel="stylesheet" href="/admin/css/receipt.css?v=6.3.4">
+  <link rel="stylesheet" href="/admin/css/admin-base.css?v=6.3.5">
+  <link rel="stylesheet" href="/admin/css/pos.css?v=6.3.5">
+  <link rel="stylesheet" href="/admin/css/receipt.css?v=6.3.5">
 </head>
 
 <body>
@@ -642,11 +642,20 @@
             <input type="text" id="productSearch" placeholder="Cari nama produk..." oninput="filterProducts()">
           </div>
 
-          <div style="display: flex; gap: 10px;">
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
             <select class="form-control" id="productCategoryFilter" style="width: 160px; padding: 10px;"
               onchange="filterProducts()">
               <option value="Semua">Semua Kategori</option>
             </select>
+
+            <div class="view-toggle-group" role="group" aria-label="Mode tampilan produk">
+              <button type="button" class="view-toggle-btn active" id="btnProductsViewGrid" onclick="setProductsViewMode('grid')" title="Tampilan Grid (Kartu)">
+                <i class="fa-solid fa-grip"></i> Grid
+              </button>
+              <button type="button" class="view-toggle-btn" id="btnProductsViewList" onclick="setProductsViewMode('list')" title="Tampilan List (Tabel HPP & Profit)">
+                <i class="fa-solid fa-list"></i> List
+              </button>
+            </div>
 
             <button class="btn btn-primary" onclick="openAddProductModal()">
               <i class="fa-solid fa-plus"></i> Tambah Produk
@@ -2302,7 +2311,7 @@
   <script src="/admin/js/dashboard.js?v=6.3.3"></script>
   <script src="/admin/js/pos.js?v=6.3.3"></script>
   <script src="/admin/js/orders.js?v=6.3.3"></script>
-  <script src="/admin/js/products.js?v=6.3.3"></script>
+  <script src="/admin/js/products.js?v=6.3.5"></script>
   <script src="/admin/js/ingredients.js?v=6.3.4"></script>
   <script src="/admin/js/expenses.js?v=6.3.3"></script>
   <script src="/admin/js/debts.js?v=6.3.3"></script>
