@@ -268,9 +268,10 @@
       }));
 
       if (localRecipeItems.length === 0) {
-        localRecipeItems.push({ ingredientId: ingredients[0]?.id || 0, quantity: 1 });
+        localRecipeItems.push({ ingredientId: 0, quantity: 1 });
       }
 
+      closeRecipeIngDropdown();
       renderRecipeRowsUI();
       updateRecipeLiveHPP();
 
@@ -278,7 +279,226 @@
     }
 
     function closeRecipeModal() {
+      closeRecipeIngDropdown();
       document.getElementById('recipeModalOverlay').classList.remove('show');
+    }
+
+    // Searchable Ingredient Combobox state
+    let activeRecipeDropdownIdx = null;
+    let activeRecipeDropdownItems = [];
+    let activeRecipeDropdownHighlight = 0;
+    let recipeDropdownBlurTimer = null;
+
+    function getRecipeIngDisplayLabel(ing) {
+      if (!ing) return '';
+      return `${ing.name} (${rupiah(ing.costPerUnit)}/${ing.unit})`;
+    }
+
+    function ensureRecipeIngDropdownEl() {
+      let dd = document.getElementById('recipeIngDropdown');
+      if (!dd) {
+        dd = document.createElement('div');
+        dd.id = 'recipeIngDropdown';
+        dd.className = 'recipe-ing-dropdown';
+        document.body.appendChild(dd);
+
+        // Reposition or close on scroll/resize
+        const modalBox = document.querySelector('#recipeModalOverlay .modal-box');
+        if (modalBox) {
+          modalBox.addEventListener('scroll', () => {
+            if (activeRecipeDropdownIdx !== null) positionRecipeIngDropdown(activeRecipeDropdownIdx);
+          }, { passive: true });
+        }
+        window.addEventListener('resize', () => {
+          if (activeRecipeDropdownIdx !== null) positionRecipeIngDropdown(activeRecipeDropdownIdx);
+        });
+      }
+      return dd;
+    }
+
+    function positionRecipeIngDropdown(idx) {
+      const inputEl = document.getElementById(`recipe-ing-input-${idx}`);
+      const dd = document.getElementById('recipeIngDropdown');
+      if (!inputEl || !dd || !dd.classList.contains('show')) return;
+
+      const rect = inputEl.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const maxH = 230;
+      const openUpward = spaceBelow < maxH + 16 && rect.top > spaceBelow;
+
+      dd.style.width = `${Math.max(rect.width, 240)}px`;
+      dd.style.left = `${Math.min(rect.left, window.innerWidth - Math.max(rect.width, 240) - 10)}px`;
+
+      if (openUpward) {
+        dd.style.top = 'auto';
+        dd.style.bottom = `${window.innerHeight - rect.top + 4}px`;
+      } else {
+        dd.style.bottom = 'auto';
+        dd.style.top = `${rect.bottom + 4}px`;
+      }
+    }
+
+    function renderRecipeIngDropdownList(idx, query = '') {
+      const dd = ensureRecipeIngDropdownEl();
+      const q = String(query || '').trim().toLowerCase();
+      const currentId = localRecipeItems[idx]?.ingredientId || 0;
+
+      const filtered = ingredients.filter(ing => {
+        if (!q) return true;
+        const nameMatch = String(ing.name || '').toLowerCase().includes(q);
+        const unitMatch = String(ing.unit || '').toLowerCase().includes(q);
+        return nameMatch || unitMatch;
+      });
+
+      activeRecipeDropdownItems = filtered;
+      if (activeRecipeDropdownHighlight >= filtered.length) {
+        activeRecipeDropdownHighlight = 0;
+      }
+
+      if (filtered.length === 0) {
+        dd.innerHTML = `<div class="recipe-ing-empty"><i class="fa-solid fa-magnifying-glass"></i> Bahan "${esc(query)}" tidak ditemukan</div>`;
+      } else {
+        dd.innerHTML = filtered.map((ing, optIdx) => {
+          const isSelected = Number(ing.id) === Number(currentId);
+          const isHighlighted = optIdx === activeRecipeDropdownHighlight;
+          return `
+            <div
+              class="recipe-ing-opt ${isSelected ? 'selected' : ''} ${isHighlighted ? 'highlighted' : ''}"
+              data-opt-idx="${optIdx}"
+              onmousedown="event.preventDefault(); selectRecipeIng(${idx}, ${ing.id})"
+              onmouseenter="setRecipeIngHighlight(${optIdx})"
+            >
+              <span class="recipe-ing-opt-name">
+                ${isSelected ? '<i class="fa-solid fa-check" style="margin-right:5px; font-size:11px; color:var(--success);"></i>' : ''}${esc(ing.name)}
+              </span>
+              <span class="recipe-ing-opt-meta">${rupiah(ing.costPerUnit)}/${esc(ing.unit)}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      dd.classList.add('show');
+      positionRecipeIngDropdown(idx);
+    }
+
+    function openRecipeIngDropdown(idx, inputEl) {
+      if (recipeDropdownBlurTimer) {
+        clearTimeout(recipeDropdownBlurTimer);
+        recipeDropdownBlurTimer = null;
+      }
+      activeRecipeDropdownIdx = idx;
+      activeRecipeDropdownHighlight = 0;
+      if (inputEl) {
+        // Select existing text so user can immediately type to search
+        setTimeout(() => {
+          try { inputEl.select(); } catch (e) {}
+        }, 0);
+      }
+      renderRecipeIngDropdownList(idx, '');
+    }
+
+    function toggleRecipeIngDropdown(event, idx) {
+      event.preventDefault();
+      const inputEl = document.getElementById(`recipe-ing-input-${idx}`);
+      if (activeRecipeDropdownIdx === idx) {
+        closeRecipeIngDropdown();
+        if (inputEl) inputEl.blur();
+      } else if (inputEl) {
+        inputEl.focus();
+      }
+    }
+
+    function filterRecipeIngDropdown(idx, query) {
+      activeRecipeDropdownIdx = idx;
+      activeRecipeDropdownHighlight = 0;
+      renderRecipeIngDropdownList(idx, query);
+    }
+
+    function setRecipeIngHighlight(optIdx) {
+      activeRecipeDropdownHighlight = optIdx;
+      const dd = document.getElementById('recipeIngDropdown');
+      if (!dd) return;
+      dd.querySelectorAll('.recipe-ing-opt').forEach((el, i) => {
+        el.classList.toggle('highlighted', i === optIdx);
+      });
+    }
+
+    function handleRecipeIngKeydown(event, idx) {
+      const dd = document.getElementById('recipeIngDropdown');
+      const isOpen = dd && dd.classList.contains('show') && activeRecipeDropdownIdx === idx;
+
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        if (!isOpen) {
+          renderRecipeIngDropdownList(idx, event.target.value);
+          return;
+        }
+        if (activeRecipeDropdownItems.length > 0) {
+          activeRecipeDropdownHighlight = (activeRecipeDropdownHighlight + 1) % activeRecipeDropdownItems.length;
+          setRecipeIngHighlight(activeRecipeDropdownHighlight);
+          const activeEl = dd.querySelector(`.recipe-ing-opt[data-opt-idx="${activeRecipeDropdownHighlight}"]`);
+          if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
+        }
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (isOpen && activeRecipeDropdownItems.length > 0) {
+          activeRecipeDropdownHighlight = (activeRecipeDropdownHighlight - 1 + activeRecipeDropdownItems.length) % activeRecipeDropdownItems.length;
+          setRecipeIngHighlight(activeRecipeDropdownHighlight);
+          const activeEl = dd.querySelector(`.recipe-ing-opt[data-opt-idx="${activeRecipeDropdownHighlight}"]`);
+          if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
+        }
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        if (isOpen && activeRecipeDropdownItems[activeRecipeDropdownHighlight]) {
+          selectRecipeIng(idx, activeRecipeDropdownItems[activeRecipeDropdownHighlight].id);
+        }
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        restoreRecipeIngInputLabel(idx);
+        closeRecipeIngDropdown();
+        event.target.blur();
+      }
+    }
+
+    function selectRecipeIng(idx, newIngId) {
+      if (recipeDropdownBlurTimer) {
+        clearTimeout(recipeDropdownBlurTimer);
+        recipeDropdownBlurTimer = null;
+      }
+      if (!localRecipeItems[idx]) return;
+      localRecipeItems[idx].ingredientId = Number(newIngId);
+      closeRecipeIngDropdown();
+      renderRecipeRowsUI();
+      updateRecipeLiveHPP();
+
+      // Move focus to quantity input for faster data entry
+      const qtyInput = document.getElementById(`recipe-qty-input-${idx}`);
+      if (qtyInput) {
+        qtyInput.focus();
+        qtyInput.select();
+      }
+    }
+
+    function restoreRecipeIngInputLabel(idx) {
+      const inputEl = document.getElementById(`recipe-ing-input-${idx}`);
+      if (!inputEl || !localRecipeItems[idx]) return;
+      const currentIng = ingredients.find(i => Number(i.id) === Number(localRecipeItems[idx].ingredientId));
+      inputEl.value = getRecipeIngDisplayLabel(currentIng);
+    }
+
+    function scheduleCloseRecipeIngDropdown(idx) {
+      recipeDropdownBlurTimer = setTimeout(() => {
+        restoreRecipeIngInputLabel(idx);
+        closeRecipeIngDropdown();
+      }, 150);
+    }
+
+    function closeRecipeIngDropdown() {
+      activeRecipeDropdownIdx = null;
+      activeRecipeDropdownItems = [];
+      activeRecipeDropdownHighlight = 0;
+      const dd = document.getElementById('recipeIngDropdown');
+      if (dd) dd.classList.remove('show');
     }
 
     function renderRecipeRowsUI() {
@@ -286,27 +506,49 @@
       if (!container) return;
 
       container.innerHTML = localRecipeItems.map((item, idx) => {
-        const currentIng = ingredients.find(i => i.id === item.ingredientId);
+        const currentIng = ingredients.find(i => Number(i.id) === Number(item.ingredientId));
         const unitCost = Number(currentIng?.costPerUnit || 0);
         const subtotal = unitCost * Number(item.quantity || 0);
-
-        const optionsHtml = ingredients.map(i =>
-          `<option value="${i.id}" ${i.id === item.ingredientId ? 'selected' : ''}>${esc(i.name)} (${rupiah(i.costPerUnit)}/${i.unit})</option>`
-        ).join('');
+        const displayLabel = getRecipeIngDisplayLabel(currentIng);
 
         return `
-          <div style="display:grid; grid-template-columns: 2fr 1fr 1fr auto; gap:8px; align-items:center; background:#fffcf8; border:1px solid #ead7ba; border-radius:12px; padding:8px 12px;">
-            <select class="form-control" style="padding:8px;" onchange="onRecipeItemIngChange(${idx}, this.value)">
-              ${optionsHtml}
-            </select>
-            <div style="display:flex; align-items:center; gap:4px;">
-              <input type="number" step="0.01" min="0.01" class="form-control" style="padding:8px;" value="${item.quantity}" placeholder="Takaran" oninput="onRecipeItemQtyChange(${idx}, this.value)">
-              <span style="font-size:12px; color:#795d48; font-weight:700;">${esc(currentIng?.unit || '')}</span>
+          <div class="recipe-item-row" data-idx="${idx}">
+            <div class="recipe-ing-search-wrap">
+              <i class="fa-solid fa-magnifying-glass recipe-ing-search-icon"></i>
+              <input
+                type="text"
+                id="recipe-ing-input-${idx}"
+                class="form-control recipe-ing-input"
+                value="${esc(displayLabel)}"
+                placeholder="Ketik untuk cari bahan..."
+                autocomplete="off"
+                onfocus="openRecipeIngDropdown(${idx}, this)"
+                oninput="filterRecipeIngDropdown(${idx}, this.value)"
+                onkeydown="handleRecipeIngKeydown(event, ${idx})"
+                onblur="scheduleCloseRecipeIngDropdown(${idx})"
+              >
+              <button type="button" class="recipe-ing-chevron" tabindex="-1" onmousedown="toggleRecipeIngDropdown(event, ${idx})" title="Pilih bahan">
+                <i class="fa-solid fa-chevron-down"></i>
+              </button>
             </div>
-            <div style="text-align:right; font-weight:700; color:var(--coffee); font-size:13px;">
+            <div class="recipe-qty-wrap">
+              <input
+                type="number"
+                id="recipe-qty-input-${idx}"
+                step="0.01"
+                min="0.01"
+                class="form-control"
+                style="padding:8px;"
+                value="${item.quantity}"
+                placeholder="Takaran"
+                oninput="onRecipeItemQtyChange(${idx}, this.value)"
+              >
+              <span id="recipe-row-unit-${idx}" style="font-size:12px; color:#795d48; font-weight:700; min-width:24px;">${esc(currentIng?.unit || '')}</span>
+            </div>
+            <div id="recipe-row-sub-${idx}" style="text-align:right; font-weight:700; color:var(--coffee); font-size:13px; white-space:nowrap;">
               ${rupiah(subtotal)}
             </div>
-            <button type="button" class="btn btn-danger btn-sm" style="padding:6px 10px;" onclick="removeRecipeRow(${idx})">
+            <button type="button" class="btn btn-danger btn-sm" style="padding:6px 10px;" onclick="removeRecipeRow(${idx})" title="Hapus bahan">
               <i class="fa-solid fa-trash"></i>
             </button>
           </div>
@@ -314,16 +556,21 @@
       }).join('');
     }
 
-
-
     function addRecipeRow() {
-      const firstIng = ingredients[0]?.id || 0;
-      localRecipeItems.push({ ingredientId: firstIng, quantity: 1 });
+      localRecipeItems.push({ ingredientId: 0, quantity: 1 });
+      const newIdx = localRecipeItems.length - 1;
       renderRecipeRowsUI();
       updateRecipeLiveHPP();
+
+      // Auto-focus the newly added searchable ingredient field
+      const newInput = document.getElementById(`recipe-ing-input-${newIdx}`);
+      if (newInput) {
+        newInput.focus();
+      }
     }
 
     function removeRecipeRow(idx) {
+      closeRecipeIngDropdown();
       localRecipeItems.splice(idx, 1);
       renderRecipeRowsUI();
       updateRecipeLiveHPP();
@@ -337,7 +584,10 @@
 
     function onRecipeItemQtyChange(idx, newQty) {
       localRecipeItems[idx].quantity = Number(newQty || 0);
-      renderRecipeRowsUI();
+      const currentIng = ingredients.find(i => Number(i.id) === Number(localRecipeItems[idx].ingredientId));
+      const subtotal = Number(currentIng?.costPerUnit || 0) * Number(localRecipeItems[idx].quantity || 0);
+      const subEl = document.getElementById(`recipe-row-sub-${idx}`);
+      if (subEl) subEl.innerText = rupiah(subtotal);
       updateRecipeLiveHPP();
     }
 
