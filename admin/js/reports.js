@@ -5,7 +5,8 @@
 let reportPeriodPreset = 'thisyear';
 let reportStartDateVal = '';
 let reportEndDateVal = '';
-let activeReportSubtab = 'overview'; // 'overview' | 'sales' | 'expenses'
+let activeReportSubtab = 'monthly'; // 'monthly' | 'overview' | 'sales' | 'expenses'
+let selectedSummaryMonth = 'AUTO'; // 'AUTO' | 'ALL' | 'YYYY-MM'
 let selectedSalesMonth = 'ALL';
 let selectedExpenseMonth = 'ALL';
 let currentReportData = null;
@@ -84,10 +85,10 @@ function renderReportsModule() {
   loadFinancialReports();
 }
 
-// Switch between Overview (P&L), Laporan Penjualan, and Laporan Pengeluaran
+// Switch between Laporan Bulanan (Ringkas), Overview (P&L), Laporan Penjualan, and Laporan Pengeluaran
 function switchReportSubtab(subtab) {
-  const valid = ['overview', 'sales', 'expenses'];
-  activeReportSubtab = valid.includes(subtab) ? subtab : 'overview';
+  const valid = ['monthly', 'overview', 'sales', 'expenses'];
+  activeReportSubtab = valid.includes(subtab) ? subtab : 'monthly';
 
   valid.forEach(t => {
     const btn = document.getElementById(`btnSubtab-${t}`);
@@ -99,7 +100,9 @@ function switchReportSubtab(subtab) {
   // Update print title to match active subtab
   const printTitle = document.getElementById('repPrintTitleLabel');
   if (printTitle) {
-    if (activeReportSubtab === 'sales') {
+    if (activeReportSubtab === 'monthly') {
+      printTitle.innerText = 'Laporan Ringkasan Keuangan Bulanan';
+    } else if (activeReportSubtab === 'sales') {
       printTitle.innerText = 'Laporan Penjualan Bulanan & Per Produk';
     } else if (activeReportSubtab === 'expenses') {
       printTitle.innerText = 'Laporan Pengeluaran Operasional Per Bulan';
@@ -110,7 +113,9 @@ function switchReportSubtab(subtab) {
 
   // Re-render charts in newly visible subtab so Chart.js sizes cleanly
   if (currentReportData) {
-    if (activeReportSubtab === 'sales') {
+    if (activeReportSubtab === 'monthly') {
+      renderMonthlyExecutiveSummary();
+    } else if (activeReportSubtab === 'sales') {
       renderReportMonthlySalesChart(currentReportData.monthlySales || []);
     } else if (activeReportSubtab === 'expenses') {
       renderReportMonthlyExpensesChart(currentReportData.monthlyExpenses || []);
@@ -237,6 +242,10 @@ async function loadFinancialReports() {
     const bExp = document.getElementById('badgeSubtabExpenses');
     if (bSales) bSales.innerText = `${mSales.length} bln`;
     if (bExp) bExp.innerText = `${mExpenses.length} bln`;
+
+    // ---- SUB-TAB 0: LAPORAN BULANAN RINGKAS ----
+    populateMonthlySummaryPicker(data);
+    renderMonthlyExecutiveSummary();
 
     // ---- SUB-TAB 1: OVERVIEW (P&L) ----
     renderExecutiveSummaryCards(data);
@@ -1571,7 +1580,850 @@ function downloadReportsCSV() {
   showToast('Laporan CSV lengkap berhasil di-download!');
 }
 
+// =====================================================================
+// SUB-TAB 0: LAPORAN BULANAN RINGKAS (EXECUTIVE SUMMARY & A4 PRINT)
+// =====================================================================
+function getCurrentYM() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function populateMonthlySummaryPicker(data) {
+  const picker = document.getElementById('monthlySummaryPicker');
+  if (!picker) return;
+
+  const currentYm = getCurrentYM();
+  const monthsSet = new Set();
+  (data.monthlyPL || []).forEach(m => { if (m.month) monthsSet.add(m.month); });
+  (data.monthlySales || []).forEach(m => { if (m.month) monthsSet.add(m.month); });
+  (data.monthlyExpenses || []).forEach(m => { if (m.month) monthsSet.add(m.month); });
+
+  // Always include current calendar month if it falls inside the active period
+  if (reportStartDateVal <= `${currentYm}-31` && reportEndDateVal >= `${currentYm}-01`) {
+    monthsSet.add(currentYm);
+  }
+
+  const sortedMonthsDesc = Array.from(monthsSet).sort().reverse();
+
+  if (selectedSummaryMonth === 'AUTO') {
+    if (sortedMonthsDesc.includes(currentYm)) {
+      selectedSummaryMonth = currentYm;
+    } else if (sortedMonthsDesc.length > 0) {
+      selectedSummaryMonth = sortedMonthsDesc[0];
+    } else {
+      selectedSummaryMonth = 'ALL';
+    }
+  } else if (selectedSummaryMonth !== 'ALL' && !sortedMonthsDesc.includes(selectedSummaryMonth)) {
+    selectedSummaryMonth = sortedMonthsDesc.includes(currentYm)
+      ? currentYm
+      : (sortedMonthsDesc[0] || 'ALL');
+  }
+
+  let html = sortedMonthsDesc.map(ym => {
+    const tag = ym === currentYm ? ' (Bulan Ini)' : '';
+    return `<option value="${esc(ym)}" ${selectedSummaryMonth === ym ? 'selected' : ''}>${esc(formatMonthLabelID(ym) + tag)}</option>`;
+  }).join('');
+
+  html += `<option value="ALL" ${selectedSummaryMonth === 'ALL' ? 'selected' : ''}>Semua Periode Terpilih</option>`;
+  picker.innerHTML = html;
+}
+
+function onMonthlySummaryPickerChange() {
+  const picker = document.getElementById('monthlySummaryPicker');
+  if (picker) selectedSummaryMonth = picker.value || 'ALL';
+  renderMonthlyExecutiveSummary();
+}
+
+function getMonthlySummarySnapshot() {
+  if (!currentReportData) return null;
+  const data = currentReportData;
+  const isAll = selectedSummaryMonth === 'ALL';
+  const ym = selectedSummaryMonth;
+  const includeAnon = Boolean(document.getElementById('msIncludeAnonCustomers')?.checked);
+
+  let salesTotal = 0, orderCount = 0, qtySold = 0, cashSales = 0, qrisSales = 0, cogsTotal = 0;
+  let expTotal = 0, expCount = 0, expCash = 0, expBank = 0;
+  let expCategories = [];
+  let topItems = [];
+  let rawCustomers = [];
+
+  if (isAll) {
+    const fin = data.financialSummary || {};
+    const pay = data.paymentMethods || {};
+    salesTotal = Number(fin.netSales || 0);
+    orderCount = Number(fin.completedOrders || 0);
+    cogsTotal = Number(fin.totalCogs || 0);
+    cashSales = Number(pay.cashSales || 0);
+    qrisSales = Number(pay.qrisSales || 0);
+    qtySold = (data.monthlySales || []).reduce((s, m) => s + Number(m.qtySold || 0), 0);
+
+    expTotal = Number(fin.totalExpenses || 0);
+    expCount = (data.monthlyExpenses || []).reduce((s, m) => s + Number(m.expenseCount || 0), 0);
+    expCash = (data.monthlyExpenses || []).reduce((s, m) => s + Number(m.cashSourceAmount || 0), 0);
+    expBank = (data.monthlyExpenses || []).reduce((s, m) => s + Number(m.bankSourceAmount || 0), 0);
+    expCategories = data.expensesByCategory || [];
+    topItems = [...(data.itemSales || [])];
+    rawCustomers = [...(data.topCustomers || [])];
+  } else {
+    const ms = (data.monthlySales || []).find(m => m.month === ym) || {};
+    const me = (data.monthlyExpenses || []).find(m => m.month === ym) || {};
+
+    salesTotal = Number(ms.totalSales || 0);
+    orderCount = Number(ms.orderCount || 0);
+    qtySold = Number(ms.qtySold || 0);
+    cashSales = Number(ms.cashSales || 0);
+    qrisSales = Number(ms.qrisSales || 0);
+    cogsTotal = Number(ms.totalCogs || 0);
+
+    expTotal = Number(me.totalAmount || 0);
+    expCount = Number(me.expenseCount || 0);
+    expCash = Number(me.cashSourceAmount || 0);
+    expBank = Number(me.bankSourceAmount || 0);
+    expCategories = me.categories || [];
+    topItems = (data.itemSalesByMonth || []).filter(i => i.month === ym);
+    rawCustomers = (data.topCustomersByMonth || []).filter(c => c.month === ym);
+  }
+
+  // Sort items by qtySold DESC, then totalSales DESC
+  topItems.sort((a, b) => (Number(b.qtySold || 0) - Number(a.qtySold || 0)) || (Number(b.totalSales || 0) - Number(a.totalSales || 0)));
+
+  // Filter anonymous customers unless toggled on (if all customers are anonymous, show note)
+  const namedCustomers = rawCustomers.filter(c => !c.isAnonymous);
+  const topCustomers = includeAnon ? rawCustomers : namedCustomers;
+  topCustomers.sort((a, b) => (Number(b.orderCount || 0) - Number(a.orderCount || 0)) || (Number(b.totalSpent || 0) - Number(a.totalSpent || 0)));
+
+  const remaining = salesTotal - expTotal;
+  const netProfit = (salesTotal - cogsTotal) - expTotal;
+  const cashBal = data.cashReport || {};
+  const label = isAll
+    ? `Periode ${formatHumanDate(reportStartDateVal)} s/d ${formatHumanDate(reportEndDateVal)}`
+    : `Bulan ${formatMonthLabelID(ym)}`;
+
+  return {
+    isAll, ym, label,
+    salesTotal, orderCount, qtySold, cashSales, qrisSales, cogsTotal,
+    expTotal, expCount, expCash, expBank, expCategories,
+    remaining, netProfit,
+    drawerBalance: Number(cashBal.drawerCashBalance || 0),
+    bankBalance: Number(cashBal.bankBalance || 0),
+    totalLiquidCash: Number(cashBal.totalLiquidCash || 0),
+    topItems, topCustomers, rawCustomersCount: rawCustomers.length, includeAnon
+  };
+}
+
+function renderMonthlyExecutiveSummary() {
+  const snap = getMonthlySummarySnapshot();
+  if (!snap) return;
+
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+  const setHtml = (id, v) => { const el = document.getElementById(id); if (el) el.innerHTML = v; };
+
+  const shortLabel = snap.isAll ? 'Periode Ini' : formatMonthLabelID(snap.ym);
+  setTxt('monthlySummaryRangeHint', `Menampilkan laporan ringkas: ${snap.label}`);
+
+  // 3 Hero Cards
+  setTxt('ms-lbl-sales', `Penjualan ${shortLabel}`);
+  setTxt('ms-val-sales', rupiah(snap.salesTotal));
+  setTxt('ms-sub-sales', `${snap.orderCount} transaksi sukses · ${snap.qtySold} item terjual`);
+  setHtml('ms-sub-sales-pay', `<i class="fa-solid fa-qrcode"></i> QRIS: <b>${rupiah(snap.qrisSales)}</b> &nbsp;|&nbsp; <i class="fa-solid fa-money-bill-wave"></i> Tunai: <b>${rupiah(snap.cashSales)}</b>`);
+
+  setTxt('ms-lbl-expenses', `Pengeluaran ${shortLabel}`);
+  setTxt('ms-val-expenses', rupiah(snap.expTotal));
+  setTxt('ms-sub-expenses', `${snap.expCount} catatan pengeluaran operasional`);
+  setHtml('ms-sub-expenses-src', `<i class="fa-solid fa-cash-register"></i> Kas Laci: <b>${rupiah(snap.expCash)}</b> &nbsp;|&nbsp; <i class="fa-solid fa-building-columns"></i> Bank: <b>${rupiah(snap.expBank)}</b>`);
+
+  setTxt('ms-lbl-remaining', `Sisa ${shortLabel} (Masuk − Keluar)`);
+  const remEl = document.getElementById('ms-val-remaining');
+  const remCard = document.getElementById('ms-card-remaining');
+  if (remEl) {
+    remEl.innerText = (snap.remaining > 0 ? '+' : '') + rupiah(snap.remaining);
+    remEl.style.color = snap.remaining >= 0 ? 'var(--success)' : 'var(--danger)';
+  }
+  if (remCard) {
+    remCard.style.borderTopColor = snap.remaining >= 0 ? 'var(--success)' : 'var(--danger)';
+  }
+  setHtml(
+    'ms-sub-remaining',
+    snap.remaining >= 0
+      ? `<span style="color:var(--success); font-weight:700;"><i class="fa-solid fa-arrow-trend-up"></i> Surplus Operasional</span> · Laba Bersih (stlh HPP): <b>${rupiah(snap.netProfit)}</b>`
+      : `<span style="color:var(--danger); font-weight:700;"><i class="fa-solid fa-arrow-trend-down"></i> Defisit Operasional</span> · Laba Bersih (stlh HPP): <b>${rupiah(snap.netProfit)}</b>`
+  );
+  setHtml(
+    'ms-sub-remaining-extra',
+    `<i class="fa-solid fa-vault"></i> Total Sisa Kas Toko Saat Ini: <b>${rupiah(snap.totalLiquidCash)}</b> (Laci ${rupiah(snap.drawerBalance)} + Bank ${rupiah(snap.bankBalance)})`
+  );
+
+  // Top Items Table
+  setTxt('ms-top-items-sub', `Menu terlaris pada ${snap.label} (urut Qty terbanyak)`);
+  const itemsBody = document.getElementById('msTopItemsBody');
+  if (itemsBody) {
+    if (snap.topItems.length === 0) {
+      itemsBody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#927568; padding:22px;">Belum ada item terjual pada ${esc(snap.label)}.</td></tr>`;
+    } else {
+      const totalQtyAll = snap.topItems.reduce((s, i) => s + Number(i.qtySold || 0), 0);
+      itemsBody.innerHTML = snap.topItems.slice(0, 15).map((item, idx) => {
+        const rankCls = idx === 0 ? 'r1' : (idx === 1 ? 'r2' : (idx === 2 ? 'r3' : ''));
+        const pct = totalQtyAll > 0 ? ((item.qtySold / totalQtyAll) * 100).toFixed(1) : 0;
+        return `
+          <tr>
+            <td style="text-align:center;"><span class="rank-medal ${rankCls}">${idx + 1}</span></td>
+            <td>
+              <div style="font-weight:700; color:var(--coffee);">${esc(item.productName)}</div>
+              <div style="font-size:11px; color:#8c7365;">${esc(item.category || '-')}</div>
+            </td>
+            <td style="text-align:center; font-weight:800; color:var(--coffee);">${item.qtySold} pcs</td>
+            <td style="text-align:right; font-weight:700; color:var(--coffee);">${rupiah(item.totalSales)}</td>
+            <td style="text-align:right; font-size:12px; color:#795d48;">${pct}%</td>
+          </tr>
+        `;
+      }).join('');
+    }
+  }
+
+  // Top Customers Table
+  setTxt('ms-top-cust-sub', `Pelanggan terbanyak pesan pada ${snap.label}`);
+  const custBody = document.getElementById('msTopCustomersBody');
+  if (custBody) {
+    if (snap.topCustomers.length === 0) {
+      const hint = snap.rawCustomersCount > 0 && !snap.includeAnon
+        ? `Semua transaksi di ${esc(snap.label)} tercatat tanpa nama / Walk-in Kasir. Centang "Sertakan Walk-in" di atas untuk melihatnya.`
+        : `Belum ada data customer pada ${esc(snap.label)}.`;
+      custBody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#927568; padding:22px;">${hint}</td></tr>`;
+    } else {
+      custBody.innerHTML = snap.topCustomers.slice(0, 15).map((c, idx) => {
+        const rankCls = idx === 0 ? 'r1' : (idx === 1 ? 'r2' : (idx === 2 ? 'r3' : ''));
+        const displayName = c.customerName === '-' ? 'Tanpa Nama (Walk-in)' : c.customerName;
+        return `
+          <tr>
+            <td style="text-align:center;"><span class="rank-medal ${rankCls}">${idx + 1}</span></td>
+            <td>
+              <div style="font-weight:700; color:var(--coffee);">${esc(displayName)}</div>
+              ${c.customerPhone ? `<div style="font-size:11px; color:#059669;"><i class="fa-brands fa-whatsapp"></i> ${esc(c.customerPhone)}</div>` : ''}
+            </td>
+            <td style="text-align:center; font-weight:800; color:var(--coffee);">${c.orderCount}x</td>
+            <td style="text-align:center;">${c.totalQty} pcs</td>
+            <td style="text-align:right; font-weight:700; color:var(--success);">${rupiah(c.totalSpent)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+  }
+
+  // Expense Categories Table
+  setTxt('ms-exp-cat-sub', `Distribusi pos pengeluaran pada ${snap.label}`);
+  const expBody = document.getElementById('msExpCatBody');
+  const expFoot = document.getElementById('msExpCatFoot');
+  if (expBody && expFoot) {
+    if (snap.expCategories.length === 0) {
+      expBody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#927568; padding:20px;">Tidak ada pengeluaran tercatat pada ${esc(snap.label)}.</td></tr>`;
+      expFoot.innerHTML = '';
+    } else {
+      let sumF = 0, sumA = 0;
+      expBody.innerHTML = snap.expCategories.map((c, idx) => {
+        sumF += Number(c.count || 0);
+        sumA += Number(c.amount || 0);
+        const pct = snap.expTotal > 0 ? ((c.amount / snap.expTotal) * 100).toFixed(1) : 0;
+        return `
+          <tr>
+            <td style="text-align:center; color:#8c7365;">${idx + 1}</td>
+            <td><b style="color:var(--coffee);">${esc(c.category)}</b></td>
+            <td style="text-align:center; font-weight:700;">${c.count} kali</td>
+            <td style="text-align:right; font-weight:700; color:var(--danger);">${rupiah(c.amount)}</td>
+            <td style="text-align:right; font-weight:700; color:var(--coffee);">${pct}%</td>
+          </tr>
+        `;
+      }).join('');
+      expFoot.innerHTML = `
+        <tr>
+          <td colspan="2" style="text-align:right; padding:11px 14px;">TOTAL PENGELUARAN:</td>
+          <td style="text-align:center; padding:11px 14px;">${sumF} kali</td>
+          <td style="text-align:right; color:var(--danger); padding:11px 14px;">${rupiah(sumA)}</td>
+          <td style="text-align:right; color:var(--coffee); padding:11px 14px;">100%</td>
+        </tr>
+      `;
+    }
+  }
+}
+
+function downloadMonthlySummaryCSV() {
+  const snap = getMonthlySummarySnapshot();
+  if (!snap) {
+    alert('Belum ada data laporan untuk di-export.');
+    return;
+  }
+
+  let csv = 'DJACO COFFEE - LAPORAN RINGKASAN KEUANGAN BULANAN\n';
+  csv += `Periode;${snap.label}\n`;
+  csv += `Tanggal Export;${new Date().toLocaleString('id-ID')}\n\n`;
+
+  csv += '=== RINGKASAN PENJUALAN, PENGELUARAN & SISA ===\n';
+  csv += 'Komponen;Nominal (Rp);Keterangan\n';
+  csv += `Penjualan (${snap.label});${snap.salesTotal};${snap.orderCount} order / ${snap.qtySold} item (QRIS ${snap.qrisSales}, Tunai ${snap.cashSales})\n`;
+  csv += `Pengeluaran (${snap.label});${snap.expTotal};${snap.expCount} catatan (Kas Laci ${snap.expCash}, Bank ${snap.expBank})\n`;
+  csv += `Sisa (${snap.label});${snap.remaining};Penjualan dikurangi Pengeluaran\n`;
+  csv += `HPP Bahan Baku (COGS);${snap.cogsTotal};Modal Bahan Terpakai\n`;
+  csv += `Laba Bersih (stlh HPP);${snap.netProfit};Penjualan - HPP - Pengeluaran\n`;
+  csv += `Total Sisa Kas Toko Saat Ini;${snap.totalLiquidCash};Kas Laci ${snap.drawerBalance} + Bank ${snap.bankBalance}\n\n`;
+
+  csv += '=== ITEM PENJUALAN TERBANYAK ===\n';
+  csv += 'Ranking;Nama Menu;Kategori;Qty Terjual;Total Omset (Rp)\n';
+  snap.topItems.forEach((it, idx) => {
+    csv += `${idx + 1};"${(it.productName || '').replace(/;/g, ',')}";"${(it.category || '').replace(/;/g, ',')}";${it.qtySold};${it.totalSales}\n`;
+  });
+  csv += '\n';
+
+  csv += '=== CUSTOMER TERBANYAK PESAN ===\n';
+  csv += 'Ranking;Nama Customer;No WhatsApp;Jumlah Pesanan;Total Item;Total Belanja (Rp)\n';
+  snap.topCustomers.forEach((c, idx) => {
+    csv += `${idx + 1};"${(c.customerName || '').replace(/;/g, ',')}";"${c.customerPhone || ''}";${c.orderCount};${c.totalQty};${c.totalSpent}\n`;
+  });
+  csv += '\n';
+
+  csv += '=== RINCIAN PENGELUARAN PER KATEGORI ===\n';
+  csv += 'Kategori;Frekuensi;Total Pengeluaran (Rp)\n';
+  snap.expCategories.forEach(e => {
+    csv += `"${(e.category || '').replace(/;/g, ',')}";${e.count};${e.amount}\n`;
+  });
+
+  const safeTag = snap.isAll ? `${reportStartDateVal}_sd_${reportEndDateVal}` : snap.ym;
+  triggerCsvDownload(csv, `Laporan_Bulanan_DjaCo_${safeTag}.csv`);
+  showToast('Laporan Ringkasan Bulanan CSV berhasil di-download!');
+}
+
+// =====================================================================
+// CLEAN A4 PORTRAIT PRINT / SAVE AS PDF DOCUMENT GENERATOR
+// =====================================================================
+function buildCleanA4PrintDocument() {
+  if (!currentReportData) return null;
+  const data = currentReportData;
+  const nowStr = new Date().toLocaleString('id-ID', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const periodLabel = reportPeriodPreset === 'all'
+    ? `Semua Waktu (s/d ${formatHumanDate(reportEndDateVal)})`
+    : `${formatHumanDate(reportStartDateVal)} s/d ${formatHumanDate(reportEndDateVal)}`;
+
+  let docTitle = 'Laporan Keuangan';
+  let subHeading = `Periode: ${periodLabel}`;
+  let bodySections = '';
+
+  if (activeReportSubtab === 'monthly') {
+    const snap = getMonthlySummarySnapshot();
+    docTitle = `Laporan Keuangan — ${snap.label}`;
+    subHeading = snap.isAll ? `Periode: ${periodLabel}` : `Periode Laporan: ${snap.label}`;
+
+    const totalQtyItems = snap.topItems.reduce((s, i) => s + Number(i.qtySold || 0), 0);
+    const topItemsRows = snap.topItems.length === 0
+      ? `<tr><td colspan="5" class="empty">Belum ada penjualan item pada periode ini.</td></tr>`
+      : snap.topItems.slice(0, 15).map((it, idx) => {
+          const pct = totalQtyItems > 0 ? ((it.qtySold / totalQtyItems) * 100).toFixed(1) : 0;
+          return `
+            <tr>
+              <td class="c">${idx + 1}</td>
+              <td><b>${esc(it.productName)}</b><div class="sub">${esc(it.category || '-')}</div></td>
+              <td class="c"><b>${it.qtySold} pcs</b></td>
+              <td class="r">${rupiah(it.totalSales)}</td>
+              <td class="r">${pct}%</td>
+            </tr>
+          `;
+        }).join('');
+
+    const topCustRows = snap.topCustomers.length === 0
+      ? `<tr><td colspan="5" class="empty">Belum ada data customer bernama pada periode ini.</td></tr>`
+      : snap.topCustomers.slice(0, 15).map((c, idx) => {
+          const name = c.customerName === '-' ? 'Tanpa Nama (Walk-in)' : c.customerName;
+          return `
+            <tr>
+              <td class="c">${idx + 1}</td>
+              <td><b>${esc(name)}</b>${c.customerPhone ? `<div class="sub">${esc(c.customerPhone)}</div>` : ''}</td>
+              <td class="c"><b>${c.orderCount}x</b></td>
+              <td class="c">${c.totalQty} pcs</td>
+              <td class="r" style="font-weight:700; color:#2e7d32;">${rupiah(c.totalSpent)}</td>
+            </tr>
+          `;
+        }).join('');
+
+    const expCatRows = snap.expCategories.length === 0
+      ? `<tr><td colspan="5" class="empty">Tidak ada pengeluaran tercatat pada periode ini.</td></tr>`
+      : snap.expCategories.map((c, idx) => {
+          const pct = snap.expTotal > 0 ? ((c.amount / snap.expTotal) * 100).toFixed(1) : 0;
+          return `
+            <tr>
+              <td class="c">${idx + 1}</td>
+              <td><b>${esc(c.category)}</b></td>
+              <td class="c">${c.count} kali</td>
+              <td class="r" style="color:#ad3d2b; font-weight:700;">${rupiah(c.amount)}</td>
+              <td class="r">${pct}%</td>
+            </tr>
+          `;
+        }).join('');
+
+    bodySections = `
+      <div class="kpi-grid kpi-3">
+        <div class="kpi-box" style="border-top:3px solid #c59b62;">
+          <div class="kpi-lbl">Penjualan ${esc(snap.isAll ? 'Periode Ini' : formatMonthLabelID(snap.ym))}</div>
+          <div class="kpi-val">${rupiah(snap.salesTotal)}</div>
+          <div class="kpi-sub">${snap.orderCount} order sukses · ${snap.qtySold} item</div>
+          <div class="kpi-meta">QRIS: ${rupiah(snap.qrisSales)} | Tunai: ${rupiah(snap.cashSales)}</div>
+        </div>
+        <div class="kpi-box" style="border-top:3px solid #ad3d2b;">
+          <div class="kpi-lbl">Pengeluaran ${esc(snap.isAll ? 'Periode Ini' : formatMonthLabelID(snap.ym))}</div>
+          <div class="kpi-val" style="color:#ad3d2b;">${rupiah(snap.expTotal)}</div>
+          <div class="kpi-sub">${snap.expCount} catatan biaya operasional</div>
+          <div class="kpi-meta">Kas Laci: ${rupiah(snap.expCash)} | Bank: ${rupiah(snap.expBank)}</div>
+        </div>
+        <div class="kpi-box" style="border-top:3px solid ${snap.remaining >= 0 ? '#2e7d32' : '#ad3d2b'};">
+          <div class="kpi-lbl">Sisa ${esc(snap.isAll ? 'Periode Ini' : formatMonthLabelID(snap.ym))}</div>
+          <div class="kpi-val" style="color:${snap.remaining >= 0 ? '#2e7d32' : '#ad3d2b'};">${(snap.remaining > 0 ? '+' : '') + rupiah(snap.remaining)}</div>
+          <div class="kpi-sub">${snap.remaining >= 0 ? 'Surplus' : 'Defisit'} (Penjualan − Pengeluaran)</div>
+          <div class="kpi-meta">Laba Bersih (stlh HPP): ${rupiah(snap.netProfit)}</div>
+        </div>
+      </div>
+
+      <div class="cash-strip">
+        <div><b>Posisi Saldo Kas Toko Saat Ini:</b></div>
+        <div>Kas Fisik Laci: <b>${rupiah(snap.drawerBalance)}</b></div>
+        <div>Saldo Bank & QRIS: <b>${rupiah(snap.bankBalance)}</b></div>
+        <div>Total Kas Tersedia: <b style="color:#3b1f12;">${rupiah(snap.totalLiquidCash)}</b></div>
+      </div>
+
+      <div class="two-col">
+        <div class="section-box">
+          <h3>1. Item Penjualan Terbanyak (Top Menu)</h3>
+          <table>
+            <thead>
+              <tr><th class="c" style="width:28px;">#</th><th>Menu</th><th class="c">Qty</th><th class="r">Omset</th><th class="r">%</th></tr>
+            </thead>
+            <tbody>${topItemsRows}</tbody>
+          </table>
+        </div>
+
+        <div class="section-box">
+          <h3>2. Customer Terbanyak Pesan</h3>
+          <table>
+            <thead>
+              <tr><th class="c" style="width:28px;">#</th><th>Customer</th><th class="c">Pesan</th><th class="c">Item</th><th class="r">Total</th></tr>
+            </thead>
+            <tbody>${topCustRows}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <h3>3. Rincian Pengeluaran Per Kategori</h3>
+        <table>
+          <thead>
+            <tr><th class="c" style="width:32px;">No</th><th>Kategori Pengeluaran</th><th class="c">Frekuensi</th><th class="r">Total (Rp)</th><th class="r">Porsi</th></tr>
+          </thead>
+          <tbody>${expCatRows}</tbody>
+          ${snap.expCategories.length > 0 ? `<tfoot><tr><td colspan="2" class="r">TOTAL PENGELUARAN</td><td class="c">${snap.expCount} kali</td><td class="r" style="color:#ad3d2b;">${rupiah(snap.expTotal)}</td><td class="r">100%</td></tr></tfoot>` : ''}
+        </table>
+      </div>
+    `;
+  } else if (activeReportSubtab === 'sales') {
+    docTitle = 'Laporan Penjualan Per Bulan';
+    const mSales = data.monthlySales || [];
+    const items = getActiveSalesProductItems();
+    const fin = data.financialSummary || {};
+    const pay = data.paymentMethods || {};
+
+    const mRows = mSales.length === 0
+      ? `<tr><td colspan="9" class="empty">Tidak ada data penjualan.</td></tr>`
+      : mSales.map(m => `
+          <tr>
+            <td><b>${esc(formatMonthLabelID(m.month))}</b></td>
+            <td class="c">${m.orderCount}</td>
+            <td class="c">${m.qtySold}</td>
+            <td class="r">${rupiah(m.cashSales)}</td>
+            <td class="r">${rupiah(m.qrisSales)}</td>
+            <td class="r"><b>${rupiah(m.totalSales)}</b></td>
+            <td class="r">${rupiah(m.totalCogs)}</td>
+            <td class="r" style="color:#2e7d32;"><b>${rupiah(m.grossProfit)}</b></td>
+            <td class="r">${m.marginPct}%</td>
+          </tr>
+        `).join('');
+
+    const itemRows = items.length === 0
+      ? `<tr><td colspan="7" class="empty">Tidak ada item terjual.</td></tr>`
+      : items.map((it, i) => `
+          <tr>
+            <td class="c">${i + 1}</td>
+            <td><b>${esc(it.productName)}</b></td>
+            <td>${esc(it.category || '-')}</td>
+            <td class="c">${it.qtySold}</td>
+            <td class="r">${rupiah(it.totalSales)}</td>
+            <td class="r">${rupiah(it.totalCogs)}</td>
+            <td class="r" style="color:#2e7d32;"><b>${rupiah(it.grossProfit)}</b> (${it.marginPct}%)</td>
+          </tr>
+        `).join('');
+
+    bodySections = `
+      <div class="kpi-grid kpi-3">
+        <div class="kpi-box" style="border-top:3px solid #c59b62;">
+          <div class="kpi-lbl">Total Omset Penjualan</div>
+          <div class="kpi-val">${rupiah(fin.netSales)}</div>
+          <div class="kpi-sub">${fin.completedOrders || 0} order sukses</div>
+        </div>
+        <div class="kpi-box" style="border-top:3px solid #2e7d32;">
+          <div class="kpi-lbl">Laba Kotor (Gross)</div>
+          <div class="kpi-val" style="color:#2e7d32;">${rupiah(fin.grossProfit)}</div>
+          <div class="kpi-sub">HPP: ${rupiah(fin.totalCogs)} · Margin ${fin.grossMarginPct || 0}%</div>
+        </div>
+        <div class="kpi-box" style="border-top:3px solid #3b1f12;">
+          <div class="kpi-lbl">Metode Pembayaran</div>
+          <div class="kpi-val" style="font-size:14px;">QRIS: ${rupiah(pay.qrisSales)}</div>
+          <div class="kpi-sub">Tunai: ${rupiah(pay.cashSales)}</div>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <h3>1. Breakdown Penjualan Per Bulan</h3>
+        <table>
+          <thead>
+            <tr><th>Bulan</th><th class="c">Order</th><th class="c">Qty</th><th class="r">Tunai</th><th class="r">QRIS</th><th class="r">Omset</th><th class="r">HPP</th><th class="r">Laba Kotor</th><th class="r">Margin</th></tr>
+          </thead>
+          <tbody>${mRows}</tbody>
+        </table>
+      </div>
+
+      <div class="section-box">
+        <h3>2. Rincian Penjualan Per Produk (${selectedSalesMonth === 'ALL' ? 'Semua Bulan' : formatMonthLabelID(selectedSalesMonth)})</h3>
+        <table>
+          <thead>
+            <tr><th class="c" style="width:28px;">No</th><th>Nama Produk</th><th>Kategori</th><th class="c">Qty</th><th class="r">Omset</th><th class="r">HPP</th><th class="r">Laba Kotor</th></tr>
+          </thead>
+          <tbody>${itemRows}</tbody>
+        </table>
+      </div>
+    `;
+  } else if (activeReportSubtab === 'expenses') {
+    docTitle = 'Laporan Pengeluaran Per Bulan';
+    const mExp = data.monthlyExpenses || [];
+    const recs = (data.expenseRecords || []).filter(r => selectedExpenseMonth === 'ALL' || r.month === selectedExpenseMonth);
+    const totalExp = Number(data.financialSummary?.totalExpenses || 0);
+    const totalCash = mExp.reduce((s, m) => s + Number(m.cashSourceAmount || 0), 0);
+    const totalBank = mExp.reduce((s, m) => s + Number(m.bankSourceAmount || 0), 0);
+
+    const mRows = mExp.length === 0
+      ? `<tr><td colspan="6" class="empty">Tidak ada catatan pengeluaran.</td></tr>`
+      : mExp.map(m => `
+          <tr>
+            <td><b>${esc(formatMonthLabelID(m.month))}</b></td>
+            <td class="c">${m.expenseCount}</td>
+            <td class="r">${rupiah(m.cashSourceAmount)}</td>
+            <td class="r">${rupiah(m.bankSourceAmount)}</td>
+            <td class="r" style="color:#ad3d2b;"><b>${rupiah(m.totalAmount)}</b></td>
+            <td class="r">${m.sharePct}%</td>
+          </tr>
+        `).join('');
+
+    const recRows = recs.length === 0
+      ? `<tr><td colspan="6" class="empty">Tidak ada rincian item pengeluaran.</td></tr>`
+      : recs.map((r, i) => `
+          <tr>
+            <td class="c">${i + 1}</td>
+            <td style="white-space:nowrap;">${esc(formatHumanDate(r.expenseDate))}</td>
+            <td>${esc(r.category)}</td>
+            <td><b>${esc(r.title)}</b>${r.notes ? `<div class="sub">${esc(r.notes)}</div>` : ''}</td>
+            <td class="c">${esc(r.paymentSource)}</td>
+            <td class="r" style="color:#ad3d2b;"><b>${rupiah(r.amount)}</b></td>
+          </tr>
+        `).join('');
+
+    bodySections = `
+      <div class="kpi-grid kpi-3">
+        <div class="kpi-box" style="border-top:3px solid #ad3d2b;">
+          <div class="kpi-lbl">Total Pengeluaran</div>
+          <div class="kpi-val" style="color:#ad3d2b;">${rupiah(totalExp)}</div>
+          <div class="kpi-sub">${mExp.length} bulan tercatat</div>
+        </div>
+        <div class="kpi-box" style="border-top:3px solid #2563eb;">
+          <div class="kpi-lbl">Sumber Kas Laci (Tunai)</div>
+          <div class="kpi-val">${rupiah(totalCash)}</div>
+        </div>
+        <div class="kpi-box" style="border-top:3px solid #059669;">
+          <div class="kpi-lbl">Sumber Transfer Bank</div>
+          <div class="kpi-val">${rupiah(totalBank)}</div>
+        </div>
+      </div>
+
+      <div class="section-box">
+        <h3>1. Breakdown Pengeluaran Per Bulan</h3>
+        <table>
+          <thead>
+            <tr><th>Bulan</th><th class="c">Catatan</th><th class="r">Kas Laci</th><th class="r">Transfer Bank</th><th class="r">Total</th><th class="r">Porsi</th></tr>
+          </thead>
+          <tbody>${mRows}</tbody>
+        </table>
+      </div>
+
+      <div class="section-box">
+        <h3>2. Daftar Item Pengeluaran (${selectedExpenseMonth === 'ALL' ? 'Semua Bulan' : formatMonthLabelID(selectedExpenseMonth)})</h3>
+        <table>
+          <thead>
+            <tr><th class="c" style="width:28px;">No</th><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th class="c">Sumber</th><th class="r">Nominal</th></tr>
+          </thead>
+          <tbody>${recRows}</tbody>
+        </table>
+      </div>
+    `;
+  } else {
+    docTitle = 'Laporan Keuangan & Laba Rugi (P&L)';
+    const fin = data.financialSummary || {};
+    const mPL = data.monthlyPL || [];
+    const cash = data.cashReport || {};
+    const plRows = mPL.length === 0
+      ? `<tr><td colspan="7" class="empty">Belum ada data.</td></tr>`
+      : mPL.map(m => `
+          <tr>
+            <td><b>${esc(formatMonthLabelID(m.month))}</b></td>
+            <td class="c">${m.orderCount}</td>
+            <td class="r">${rupiah(m.sales)}</td>
+            <td class="r">${rupiah(m.cogs)}</td>
+            <td class="r">${rupiah(m.grossProfit)}</td>
+            <td class="r" style="color:#ad3d2b;">${rupiah(m.expenses)}</td>
+            <td class="r" style="color:${m.netProfit >= 0 ? '#2e7d32' : '#ad3d2b'};"><b>${rupiah(m.netProfit)}</b></td>
+          </tr>
+        `).join('');
+
+    bodySections = `
+      <div class="kpi-grid kpi-4">
+        <div class="kpi-box" style="border-top:3px solid #c59b62;">
+          <div class="kpi-lbl">Total Omset</div>
+          <div class="kpi-val">${rupiah(fin.netSales)}</div>
+          <div class="kpi-sub">${fin.completedOrders || 0} order</div>
+        </div>
+        <div class="kpi-box" style="border-top:3px solid #b45309;">
+          <div class="kpi-lbl">HPP Bahan (COGS)</div>
+          <div class="kpi-val" style="color:#b45309;">${rupiah(fin.totalCogs)}</div>
+          <div class="kpi-sub">Gross: ${rupiah(fin.grossProfit)}</div>
+        </div>
+        <div class="kpi-box" style="border-top:3px solid #ad3d2b;">
+          <div class="kpi-lbl">Pengeluaran</div>
+          <div class="kpi-val" style="color:#ad3d2b;">${rupiah(fin.totalExpenses)}</div>
+        </div>
+        <div class="kpi-box" style="border-top:3px solid ${fin.netProfit >= 0 ? '#2e7d32' : '#ad3d2b'};">
+          <div class="kpi-lbl">Laba Bersih (Net)</div>
+          <div class="kpi-val" style="color:${fin.netProfit >= 0 ? '#2e7d32' : '#ad3d2b'};">${rupiah(fin.netProfit)}</div>
+          <div class="kpi-sub">Net Margin: ${fin.netMarginPct || 0}%</div>
+        </div>
+      </div>
+
+      <div class="cash-strip">
+        <div><b>Posisi Saldo Kas Saat Ini:</b></div>
+        <div>Laci Kasir: <b>${rupiah(cash.drawerCashBalance)}</b></div>
+        <div>Bank & QRIS: <b>${rupiah(cash.bankBalance)}</b></div>
+        <div>Total Kas Likuid: <b>${rupiah(cash.totalLiquidCash)}</b></div>
+      </div>
+
+      <div class="section-box">
+        <h3>Rekap Laba Rugi (P&L) Per Bulan</h3>
+        <table>
+          <thead>
+            <tr><th>Bulan</th><th class="c">Order</th><th class="r">Omset</th><th class="r">HPP</th><th class="r">Laba Kotor</th><th class="r">Pengeluaran</th><th class="r">Laba Bersih</th></tr>
+          </thead>
+          <tbody>${plRows}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>${esc(docTitle)} - DjaCo Coffee</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm 14mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    color: #1e130c;
+    background: #fff;
+    font-size: 11px;
+    line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .page-wrap { max-width: 190mm; margin: 0 auto; }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 2.5px solid #3b1f12;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+  .brand { font-size: 20px; font-weight: 800; color: #3b1f12; letter-spacing: -0.3px; }
+  .brand-sub { font-size: 10px; color: #795d48; margin-top: 2px; }
+  .doc-meta { text-align: right; }
+  .doc-title { font-size: 14px; font-weight: 800; color: #3b1f12; text-transform: uppercase; }
+  .doc-period { font-size: 11px; color: #5c3523; margin-top: 2px; }
+  .doc-date { font-size: 9.5px; color: #8c7365; margin-top: 2px; }
+
+  .kpi-grid { display: grid; gap: 10px; margin-bottom: 12px; }
+  .kpi-3 { grid-template-columns: repeat(3, 1fr); }
+  .kpi-4 { grid-template-columns: repeat(4, 1fr); }
+  .kpi-box {
+    border: 1px solid #dfd2c3;
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #fffdf9;
+    break-inside: avoid;
+  }
+  .kpi-lbl { font-size: 9.5px; font-weight: 700; color: #795d48; text-transform: uppercase; }
+  .kpi-val { font-size: 17px; font-weight: 800; color: #3b1f12; margin: 4px 0 3px; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-size: 9.5px; color: #5c3523; }
+  .kpi-meta { font-size: 9px; color: #795d48; border-top: 1px dashed #e2d4c2; margin-top: 5px; padding-top: 4px; }
+
+  .cash-strip {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    background: #faf4ea;
+    border: 1px solid #e2cfa9;
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-bottom: 14px;
+    font-size: 10.5px;
+    break-inside: avoid;
+  }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; align-items: start; }
+  .section-box {
+    border: 1px solid #dfd2c3;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    background: #fff;
+  }
+  .section-box h3 {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #3b1f12;
+    margin-bottom: 8px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid #efe5d8;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 10px; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  th {
+    background: #f6ebd9;
+    color: #22120a;
+    font-weight: 700;
+    text-align: left;
+    padding: 5px 6px;
+    border-bottom: 1.5px solid #3b1f12;
+    white-space: nowrap;
+  }
+  td {
+    padding: 5px 6px;
+    border-bottom: 1px solid #ede5da;
+    vertical-align: top;
+    font-variant-numeric: tabular-nums;
+  }
+  tfoot td {
+    background: #f6ebd9;
+    font-weight: 800;
+    border-top: 1.5px solid #3b1f12;
+    padding: 6px;
+  }
+  .c { text-align: center; }
+  .r { text-align: right; white-space: nowrap; }
+  .sub { font-size: 9px; color: #8c7365; }
+  .empty { text-align: center; color: #8c7365; padding: 14px !important; font-style: italic; }
+
+  .sig-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 40px;
+    margin-top: 22px;
+    break-inside: avoid;
+  }
+  .sig-box { text-align: center; font-size: 10.5px; color: #5c3523; }
+  .sig-space { height: 52px; }
+  .sig-line { border-top: 1px solid #3b1f12; width: 65%; margin: 0 auto 4px; }
+
+  .print-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #e5ddd3;
+  }
+  .print-toolbar button {
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid #3b1f12;
+    background: #3b1f12;
+    color: #fffaf0;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .print-toolbar button.sec { background: #fff; color: #3b1f12; }
+  @media print { .print-toolbar { display: none !important; } }
+</style>
+</head>
+<body>
+  <div class="page-wrap">
+    <div class="print-toolbar">
+      <button class="sec" onclick="window.close()">Tutup</button>
+      <button onclick="window.print()">Cetak / Simpan PDF (A4)</button>
+    </div>
+
+    <div class="header">
+      <div>
+        <div class="brand">DJACO COFFEE</div>
+        <div class="brand-sub">Malang · djaco.web.id · @djaco_coffee</div>
+      </div>
+      <div class="doc-meta">
+        <div class="doc-title">${esc(docTitle)}</div>
+        <div class="doc-period">${esc(subHeading)}</div>
+        <div class="doc-date">Dicetak: ${esc(nowStr)}</div>
+      </div>
+    </div>
+
+    ${bodySections}
+
+    <div class="sig-row">
+      <div class="sig-box">
+        <div>Disiapkan Oleh,</div>
+        <div class="sig-space"></div>
+        <div class="sig-line"></div>
+        <div><b>Admin / Pengelola Keuangan</b></div>
+      </div>
+      <div class="sig-box">
+        <div>Mengetahui,</div>
+        <div class="sig-space"></div>
+        <div class="sig-line"></div>
+        <div><b>Pemilik / Penanggung Jawab</b></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    window.onload = function() {
+      setTimeout(function() { window.print(); }, 250);
+    };
+  </script>
+</body>
+</html>`;
+}
+
 function printFinancialReport() {
+  const htmlDoc = buildCleanA4PrintDocument();
+  if (htmlDoc) {
+    const printWin = window.open('', '_blank', 'width=920,height=1050');
+    if (printWin) {
+      printWin.document.open();
+      printWin.document.write(htmlDoc);
+      printWin.document.close();
+      return;
+    }
+  }
+  // Fallback to in-page A4 print stylesheet if popup is blocked
   document.body.classList.add('printing-report');
   window.print();
   window.onafterprint = () => {
@@ -1584,6 +2436,9 @@ window.switchReportSubtab = switchReportSubtab;
 window.jumpToMonthlyDetail = jumpToMonthlyDetail;
 window.setReportPeriod = setReportPeriod;
 window.applyCustomReportDates = applyCustomReportDates;
+window.onMonthlySummaryPickerChange = onMonthlySummaryPickerChange;
+window.renderMonthlyExecutiveSummary = renderMonthlyExecutiveSummary;
+window.downloadMonthlySummaryCSV = downloadMonthlySummaryCSV;
 window.selectSalesMonthFilter = selectSalesMonthFilter;
 window.onSalesMonthFilterChange = onSalesMonthFilterChange;
 window.selectExpenseMonthFilter = selectExpenseMonthFilter;

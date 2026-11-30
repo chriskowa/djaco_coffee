@@ -2808,6 +2808,78 @@ switch ($action) {
         ksort($allMonthsMap);
         $monthlyPL = array_values($allMonthsMap);
 
+        // 9G. Top Customers (Overall Period & Grouped By Month)
+        $topCustStmt = $pdo->prepare("
+            SELECT 
+                MAX(TRIM(COALESCE(NULLIF(o.customer_name, ''), '-'))) as customerName,
+                MAX(CASE WHEN o.customer_phone IS NOT NULL AND o.customer_phone != '' AND o.customer_phone != '-' THEN o.customer_phone ELSE '' END) as customerPhone,
+                COUNT(DISTINCT o.id) as orderCount,
+                COALESCE(SUM(oi_agg.qty_sum), 0) as totalQty,
+                COALESCE(SUM(o.total), 0) as totalSpent,
+                MAX(o.created_at) as lastOrderDate
+            FROM orders o
+            LEFT JOIN (
+                SELECT order_id, SUM(qty) as qty_sum
+                FROM order_items
+                GROUP BY order_id
+            ) oi_agg ON o.id = oi_agg.order_id
+            WHERE o.created_at BETWEEN :start_dt AND :end_dt AND o.status != 'Cancelled'
+            GROUP BY LOWER(TRIM(COALESCE(NULLIF(o.customer_name, ''), '-')))
+            ORDER BY orderCount DESC, totalSpent DESC
+            LIMIT 100
+        ");
+        $topCustStmt->execute([':start_dt' => $startDateTime, ':end_dt' => $endDateTime]);
+        $isAnonCustomer = function($name) {
+            $n = strtolower(trim((string)$name));
+            return ($n === '' || $n === '-' || $n === 'walk-in kasir' || $n === 'walk-in' || $n === 'walkin' || $n === 'guest' || $n === 'pelanggan');
+        };
+        $topCustomers = array_map(function($r) use ($isAnonCustomer) {
+            $name = (string)$r['customerName'];
+            return [
+                'customerName'  => $name,
+                'customerPhone' => (string)($r['customerPhone'] ?? ''),
+                'orderCount'    => (int)$r['orderCount'],
+                'totalQty'      => (int)$r['totalQty'],
+                'totalSpent'    => (float)$r['totalSpent'],
+                'lastOrderDate' => (string)($r['lastOrderDate'] ?? ''),
+                'isAnonymous'   => $isAnonCustomer($name)
+            ];
+        }, $topCustStmt->fetchAll());
+
+        $topCustByMonthStmt = $pdo->prepare("
+            SELECT 
+                DATE_FORMAT(o.created_at, '%Y-%m') as ym,
+                MAX(TRIM(COALESCE(NULLIF(o.customer_name, ''), '-'))) as customerName,
+                MAX(CASE WHEN o.customer_phone IS NOT NULL AND o.customer_phone != '' AND o.customer_phone != '-' THEN o.customer_phone ELSE '' END) as customerPhone,
+                COUNT(DISTINCT o.id) as orderCount,
+                COALESCE(SUM(oi_agg.qty_sum), 0) as totalQty,
+                COALESCE(SUM(o.total), 0) as totalSpent,
+                MAX(o.created_at) as lastOrderDate
+            FROM orders o
+            LEFT JOIN (
+                SELECT order_id, SUM(qty) as qty_sum
+                FROM order_items
+                GROUP BY order_id
+            ) oi_agg ON o.id = oi_agg.order_id
+            WHERE o.created_at BETWEEN :start_dt AND :end_dt AND o.status != 'Cancelled'
+            GROUP BY DATE_FORMAT(o.created_at, '%Y-%m'), LOWER(TRIM(COALESCE(NULLIF(o.customer_name, ''), '-')))
+            ORDER BY ym DESC, orderCount DESC, totalSpent DESC
+        ");
+        $topCustByMonthStmt->execute([':start_dt' => $startDateTime, ':end_dt' => $endDateTime]);
+        $topCustomersByMonth = array_map(function($r) use ($isAnonCustomer) {
+            $name = (string)$r['customerName'];
+            return [
+                'month'         => (string)$r['ym'],
+                'customerName'  => $name,
+                'customerPhone' => (string)($r['customerPhone'] ?? ''),
+                'orderCount'    => (int)$r['orderCount'],
+                'totalQty'      => (int)$r['totalQty'],
+                'totalSpent'    => (float)$r['totalSpent'],
+                'lastOrderDate' => (string)($r['lastOrderDate'] ?? ''),
+                'isAnonymous'   => $isAnonCustomer($name)
+            ];
+        }, $topCustByMonthStmt->fetchAll());
+
         jsonSuccess([
             'period' => [
                 'startDate' => $startDate,
@@ -2845,15 +2917,17 @@ switch ($action) {
                 'qrisCount'  => (int)$salesSummary['qrisCount'],
                 'cashCount'  => (int)$salesSummary['cashCount']
             ],
-            'expensesByCategory' => $expensesByCategory,
-            'itemSales'          => $itemSales,
-            'itemSalesByMonth'   => $itemSalesByMonth,
-            'salesOrders'        => $salesOrders,
-            'dailyTrend'         => $dailyTrend,
-            'monthlySales'       => $monthlySales,
-            'monthlyExpenses'    => $monthlyExpenses,
-            'expenseRecords'     => $expenseRecords,
-            'monthlyPL'          => $monthlyPL
+            'expensesByCategory'  => $expensesByCategory,
+            'itemSales'           => $itemSales,
+            'itemSalesByMonth'    => $itemSalesByMonth,
+            'salesOrders'         => $salesOrders,
+            'dailyTrend'          => $dailyTrend,
+            'monthlySales'        => $monthlySales,
+            'monthlyExpenses'     => $monthlyExpenses,
+            'expenseRecords'      => $expenseRecords,
+            'monthlyPL'           => $monthlyPL,
+            'topCustomers'        => $topCustomers,
+            'topCustomersByMonth' => $topCustomersByMonth
         ]);
         break;
 

@@ -18,9 +18,9 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <!-- Modular Stylesheets -->
-  <link rel="stylesheet" href="/admin/css/admin-base.css?v=6.4.1">
-  <link rel="stylesheet" href="/admin/css/pos.css?v=6.4.1">
-  <link rel="stylesheet" href="/admin/css/receipt.css?v=6.4.1">
+  <link rel="stylesheet" href="/admin/css/admin-base.css?v=6.4.2">
+  <link rel="stylesheet" href="/admin/css/pos.css?v=6.4.2">
+  <link rel="stylesheet" href="/admin/css/receipt.css?v=6.4.2">
 </head>
 
 <body>
@@ -1127,9 +1127,13 @@
           </div>
         </div>
 
-        <!-- Sub-Tab Navigation: Ringkasan Keuangan vs Laporan Penjualan vs Laporan Pengeluaran -->
+        <!-- Sub-Tab Navigation: Laporan Bulanan (Ringkas) + Ringkasan P&L + Penjualan + Pengeluaran -->
         <div class="report-subtabs no-print" id="reportSubtabBar" role="tablist">
-          <button type="button" class="report-subtab-btn active" id="btnSubtab-overview" onclick="switchReportSubtab('overview')" role="tab">
+          <button type="button" class="report-subtab-btn active" id="btnSubtab-monthly" onclick="switchReportSubtab('monthly')" role="tab">
+            <i class="fa-solid fa-file-invoice-dollar"></i>
+            <span>Laporan Bulanan (Ringkas)</span>
+          </button>
+          <button type="button" class="report-subtab-btn" id="btnSubtab-overview" onclick="switchReportSubtab('overview')" role="tab">
             <i class="fa-solid fa-chart-pie"></i>
             <span>Ringkasan Keuangan (P&L)</span>
           </button>
@@ -1156,9 +1160,164 @@
         </div>
 
         <!-- ========================================================= -->
+        <!-- SUB-TAB 0: LAPORAN BULANAN RINGKAS (SIAP CETAK / PDF A4)  -->
+        <!-- ========================================================= -->
+        <div class="report-subtab-panel active" id="reportSubtab-monthly">
+          <!-- Month Picker & Quick A4 Export Header -->
+          <div class="panel no-print" style="margin-bottom: 18px; padding: 14px 18px; background: #fffcf8; border: 1px solid #ead7ba;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <span style="font-size: 13px; font-weight: 800; color: var(--coffee);">
+                  <i class="fa-solid fa-calendar-check"></i> Pilih Bulan Laporan:
+                </span>
+                <select class="form-control" id="monthlySummaryPicker" style="width: 210px; padding: 8px 12px; font-size: 13px; font-weight: 700;" onchange="onMonthlySummaryPickerChange()">
+                  <option value="CURRENT">Bulan Ini</option>
+                </select>
+                <span id="monthlySummaryRangeHint" style="font-size: 12px; color: #8c7365;">-</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-sm btn-outline" onclick="downloadMonthlySummaryCSV()" title="Download ringkasan bulanan format CSV">
+                  <i class="fa-solid fa-file-csv"></i> Export CSV
+                </button>
+                <button type="button" class="btn btn-sm btn-primary" onclick="printFinancialReport()" title="Cetak atau Simpan PDF ukuran A4 yang rapi">
+                  <i class="fa-solid fa-file-pdf"></i> Cetak / PDF A4 Rapih
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3 Hero Cards: Penjualan Bulan Ini, Pengeluaran Bulan Ini, Sisa Bulan Ini -->
+          <div class="monthly-exec-hero">
+            <div class="monthly-exec-card sales-accent">
+              <div class="monthly-exec-lbl">
+                <span id="ms-lbl-sales">Penjualan Bulan Ini</span>
+                <i class="fa-solid fa-bag-shopping" style="color: var(--gold); font-size: 16px;"></i>
+              </div>
+              <div class="monthly-exec-val" id="ms-val-sales" style="color: var(--coffee);">Rp0</div>
+              <div class="monthly-exec-sub" id="ms-sub-sales">0 transaksi sukses · 0 item terjual</div>
+              <div class="monthly-exec-sub" id="ms-sub-sales-pay" style="font-size: 11px; color: #6d5442; border-top: 1px dashed var(--border); padding-top: 6px; margin-top: 4px;">
+                QRIS: Rp0 · Tunai: Rp0
+              </div>
+            </div>
+
+            <div class="monthly-exec-card exp-accent">
+              <div class="monthly-exec-lbl">
+                <span id="ms-lbl-expenses">Pengeluaran Bulan Ini</span>
+                <i class="fa-solid fa-receipt" style="color: var(--danger); font-size: 16px;"></i>
+              </div>
+              <div class="monthly-exec-val" id="ms-val-expenses" style="color: var(--danger);">Rp0</div>
+              <div class="monthly-exec-sub" id="ms-sub-expenses">0 catatan pengeluaran operasional</div>
+              <div class="monthly-exec-sub" id="ms-sub-expenses-src" style="font-size: 11px; color: #6d5442; border-top: 1px dashed var(--border); padding-top: 6px; margin-top: 4px;">
+                Kas Laci: Rp0 · Transfer Bank: Rp0
+              </div>
+            </div>
+
+            <div class="monthly-exec-card rem-accent" id="ms-card-remaining">
+              <div class="monthly-exec-lbl">
+                <span id="ms-lbl-remaining">Sisa Bulan Ini (Masuk − Keluar)</span>
+                <i class="fa-solid fa-vault" style="color: var(--success); font-size: 16px;"></i>
+              </div>
+              <div class="monthly-exec-val" id="ms-val-remaining" style="color: var(--success);">Rp0</div>
+              <div class="monthly-exec-sub" id="ms-sub-remaining">Surplus / Defisit operasional bulan terpilih</div>
+              <div class="monthly-exec-sub" id="ms-sub-remaining-extra" style="font-size: 11px; color: #6d5442; border-top: 1px dashed var(--border); padding-top: 6px; margin-top: 4px;">
+                Total Sisa Kas Toko Saat Ini: Rp0
+              </div>
+            </div>
+          </div>
+
+          <!-- Two-Column Rankings: Item Penjualan Terbanyak & Customer Terbanyak Pesan -->
+          <div class="monthly-exec-twocol">
+            <!-- Left: Item Penjualan Terbanyak -->
+            <div class="panel" style="margin-bottom: 0;">
+              <div class="panel-title" style="flex-wrap: wrap; gap: 8px;">
+                <div>
+                  <i class="fa-solid fa-fire" style="color: #ea580c;"></i> Item Penjualan Terbanyak
+                  <div style="font-size: 12px; font-weight: 500; color: #8c7365;" id="ms-top-items-sub">Menu paling laris berdasarkan jumlah terjual (Qty)</div>
+                </div>
+              </div>
+              <div style="overflow-x: auto;">
+                <table class="data-table" id="msTopItemsTable">
+                  <thead>
+                    <tr>
+                      <th style="width: 42px; text-align: center;">#</th>
+                      <th>Menu / Item</th>
+                      <th style="text-align: center;">Qty</th>
+                      <th style="text-align: right;">Omset</th>
+                      <th style="text-align: right;">Porsi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="msTopItemsBody">
+                    <!-- Dynamically populated -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Right: Customer Terbanyak Pesan -->
+            <div class="panel" style="margin-bottom: 0;">
+              <div class="panel-title" style="flex-wrap: wrap; gap: 8px;">
+                <div>
+                  <i class="fa-solid fa-crown" style="color: var(--gold);"></i> Customer Terbanyak Pesan
+                  <div style="font-size: 12px; font-weight: 500; color: #8c7365;" id="ms-top-cust-sub">Pelanggan paling sering memesan & total belanjanya</div>
+                </div>
+                <label class="no-print" style="font-size: 11px; font-weight: 600; color: #6d5442; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;">
+                  <input type="checkbox" id="msIncludeAnonCustomers" onchange="renderMonthlyExecutiveSummary()" style="accent-color: var(--coffee);">
+                  Sertakan Walk-in
+                </label>
+              </div>
+              <div style="overflow-x: auto;">
+                <table class="data-table" id="msTopCustomersTable">
+                  <thead>
+                    <tr>
+                      <th style="width: 42px; text-align: center;">#</th>
+                      <th>Nama Customer</th>
+                      <th style="text-align: center;">Pesanan</th>
+                      <th style="text-align: center;">Item</th>
+                      <th style="text-align: right;">Total Belanja</th>
+                    </tr>
+                  </thead>
+                  <tbody id="msTopCustomersBody">
+                    <!-- Dynamically populated -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rincian Pengeluaran Bulan Terpilih Per Kategori -->
+          <div class="panel">
+            <div class="panel-title">
+              <div>
+                <i class="fa-solid fa-list-check"></i> Rincian Pengeluaran Per Kategori
+                <div style="font-size: 12px; font-weight: 500; color: #8c7365;" id="ms-exp-cat-sub">Pos biaya operasional pada bulan terpilih</div>
+              </div>
+            </div>
+            <div style="overflow-x: auto;">
+              <table class="data-table" id="msExpCatTable">
+                <thead>
+                  <tr>
+                    <th style="width: 42px; text-align: center;">No</th>
+                    <th>Kategori Pengeluaran</th>
+                    <th style="text-align: center;">Frekuensi</th>
+                    <th style="text-align: right;">Total (Rp)</th>
+                    <th style="text-align: right;">Porsi %</th>
+                  </tr>
+                </thead>
+                <tbody id="msExpCatBody">
+                  <!-- Dynamically populated -->
+                </tbody>
+                <tfoot id="msExpCatFoot" style="font-weight: 800; background: #f6ebd9;">
+                  <!-- Dynamically populated -->
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========================================================= -->
         <!-- SUB-TAB 1: RINGKASAN KEUANGAN (P&L, ARUS KAS, HUTANG)     -->
         <!-- ========================================================= -->
-        <div class="report-subtab-panel active" id="reportSubtab-overview">
+        <div class="report-subtab-panel" id="reportSubtab-overview">
           <!-- Executive Financial Cards (P&L Income Statement) -->
           <div class="report-kpi-grid">
             <!-- 1. Omset Penjualan Bersih -->
@@ -2637,7 +2796,7 @@
   <script src="/admin/js/ingredients.js?v=6.4.1"></script>
   <script src="/admin/js/expenses.js?v=6.4.1"></script>
   <script src="/admin/js/debts.js?v=6.4.1"></script>
-  <script src="/admin/js/reports.js?v=6.4.1"></script>
+  <script src="/admin/js/reports.js?v=6.4.2"></script>
   <script src="/admin/js/app.js?v=6.4.1"></script>
 </body>
 

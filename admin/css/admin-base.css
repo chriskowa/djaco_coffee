@@ -1871,3 +1871,82 @@
       margin: 2px 3px 2px 0;
       white-space: nowrap;
     }
+
+    /* Monthly Executive Summary Layout */
+    .monthly-exec-hero {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .monthly-exec-card {
+      background: var(--light);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 4px 14px rgba(35, 18, 10, 0.04);
+    }
+
+    .monthly-exec-card.sales-accent { border-top: 4px solid var(--gold); }
+    .monthly-exec-card.exp-accent { border-top: 4px solid var(--danger); }
+    .monthly-exec-card.rem-accent { border-top: 4px solid var(--success); }
+
+    .monthly-exec-lbl {
+      font-size: 12px;
+      font-weight: 700;
+      color: #795d48;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .monthly-exec-val {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--coffee);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+
+    .monthly-exec-sub {
+      font-size: 12px;
+      color: #8c7365;
+      line-height: 1.45;
+    }
+
+    .monthly-exec-twocol {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    .rank-medal {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      font-size: 11px;
+      font-weight: 800;
+      background: var(--cream-dark);
+      color: var(--coffee);
+    }
+
+    .rank-medal.r1 { background: #fef3c7; color: #b45309; border: 1px solid #f59e0b; }
+    .rank-medal.r2 { background: #f1f5f9; color: #475569; border: 1px solid #94a3b8; }
+    .rank-medal.r3 { background: #ffedd5; color: #c2410c; border: 1px solid #fb923c; }
+
+    @media (max-width: 960px) {
+      .monthly-exec-hero,
+      .monthly-exec-twocol {
+        grid-template-columns: 1fr;
+      }
+    }
