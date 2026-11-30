@@ -1512,7 +1512,12 @@
                   Pemasukan kas riil, pengeluaran kas riil pada periode ini, dan posisi uang kas yang wajib tersedia saat ini
                 </div>
               </div>
-              <div id="rep-cashflow-net-badge"></div>
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <div id="rep-cashflow-net-badge"></div>
+                <button type="button" class="btn btn-outline btn-sm no-print" onclick="openCashAdjustmentModal()" style="font-size: 11px; padding: 5px 10px; border-color: var(--latte); color: var(--coffee); font-weight: 700;">
+                  <i class="fa-solid fa-sliders"></i> Normalisasi Saldo Kas
+                </button>
+              </div>
             </div>
 
             <!-- Section A: Posisi Sisa Saldo Uang Kas (Real-Time Balances) -->
@@ -2777,7 +2782,7 @@
             </label>
             <div style="position: relative;">
               <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-weight: 700; color: #8c7365;">Rp</span>
-              <input type="number" id="adj-drawer-target" class="form-control" style="padding-left: 38px; font-weight: 700; font-size: 15px;" placeholder="Masukkan saldo fisik laci riil" min="0" step="1000">
+              <input type="number" id="adj-drawer-target" class="form-control" style="padding-left: 38px; font-weight: 700; font-size: 15px;" placeholder="Kosongkan jika tidak diubah (isi 0 jika Rp0)" min="0" step="1">
             </div>
             <div style="font-size: 11px; color: #8c7365; margin-top: 4px;">Hitung seluruh uang kertas & koin yang ada di laci kasir sekarang.</div>
           </div>
@@ -2789,9 +2794,9 @@
             </label>
             <div style="position: relative;">
               <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-weight: 700; color: #8c7365;">Rp</span>
-              <input type="number" id="adj-bank-target" class="form-control" style="padding-left: 38px; font-weight: 700; font-size: 15px;" placeholder="Masukkan saldo rekening riil" min="0" step="1000">
+              <input type="number" id="adj-bank-target" class="form-control" style="padding-left: 38px; font-weight: 700; font-size: 15px;" placeholder="Kosongkan jika tidak diubah (isi 0 jika Rp0)" min="0" step="1">
             </div>
-            <div style="font-size: 11px; color: #8c7365; margin-top: 4px;">Periksa saldo di m-banking / mutasi rekening atau dompet merchant SpeedCash.</div>
+            <div style="font-size: 11px; color: #8c7365; margin-top: 4px;">Periksa saldo riil di m-banking / mutasi rekening bank usaha (termasuk settlement QRIS BRI).</div>
           </div>
 
           <div class="form-group" style="margin-bottom: 14px;">
@@ -2819,7 +2824,7 @@
   <script src="/assets/js/qrcode-gen.js?v=6.4.1"></script>
   <script src="/admin/js/config.js?v=6.4.1"></script>
   <script src="/admin/js/api.js?v=6.4.1"></script>
-  <script src="/admin/js/dashboard.js?v=6.4.1"></script>
+  <script src="/admin/js/dashboard.js?v=6.4.4"></script>
   <script src="/admin/js/pos.js?v=6.4.1"></script>
   <script src="/admin/js/orders.js?v=6.4.1"></script>
   <script src="/admin/js/products.js?v=6.4.1"></script>

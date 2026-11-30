@@ -499,6 +499,9 @@ async function saveCashAdjustmentForm(e) {
     } else if (typeof loadDashboardData === 'function') {
       await loadDashboardData(dashStartDateVal, dashEndDateVal);
     }
+    if (activeTab === 'reports' && typeof loadFinancialReports === 'function') {
+      await loadFinancialReports();
+    }
   } catch (err) {
     console.error('Failed to save cash adjustment:', err);
     showToast(err.message || 'Gagal menyimpan penyesuaian saldo kas', 'danger');
