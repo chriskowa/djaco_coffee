@@ -1782,3 +1782,92 @@
       background: var(--danger-bg);
       color: var(--danger);
     }
+
+    /* Financial Reports Sub-Tabs */
+    .report-subtabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      background: var(--light);
+      padding: 6px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .report-subtab-btn {
+      flex: 1 1 180px;
+      border: none;
+      background: transparent;
+      color: #6d5442;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 11px 16px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.18s ease;
+    }
+
+    .report-subtab-btn:hover {
+      background: var(--cream);
+      color: var(--coffee);
+    }
+
+    .report-subtab-btn.active {
+      background: var(--coffee);
+      color: var(--cream);
+      box-shadow: 0 4px 12px rgba(59, 31, 18, 0.2);
+    }
+
+    .report-subtab-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(59, 31, 18, 0.08);
+      color: var(--coffee);
+    }
+
+    .report-subtab-btn.active .report-subtab-badge {
+      background: rgba(255, 250, 240, 0.2);
+      color: var(--cream);
+    }
+
+    .report-subtab-panel {
+      display: none;
+    }
+
+    .report-subtab-panel.active {
+      display: block;
+    }
+
+    .month-row-clickable {
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .month-row-clickable:hover {
+      background: #fff8eb !important;
+    }
+
+    .month-row-clickable.selected-month-row {
+      background: #fdf2dc !important;
+    }
+
+    .cat-mini-pill {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--cream);
+      color: var(--coffee);
+      border: 1px solid rgba(59, 31, 18, 0.1);
+      margin: 2px 3px 2px 0;
+      white-space: nowrap;
+    }

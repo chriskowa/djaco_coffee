@@ -2551,6 +2551,263 @@ switch ($action) {
             ]
         ];
 
+        // 9. MONTHLY BREAKDOWN (PENJUALAN PER BULAN, PENGELUARAN PER BULAN, & P&L BULANAN)
+        // 9A. Monthly Sales Aggregation
+        $mSalesOrdersStmt = $pdo->prepare("
+            SELECT 
+                DATE_FORMAT(created_at, '%Y-%m') as ym,
+                COUNT(CASE WHEN status != 'Cancelled' THEN 1 END) as orderCount,
+                COUNT(CASE WHEN status = 'Cancelled' THEN 1 END) as cancelledCount,
+                COALESCE(SUM(CASE WHEN status != 'Cancelled' THEN total ELSE 0 END), 0) as totalSales,
+                COALESCE(SUM(CASE WHEN status != 'Cancelled' AND payment_method = 'Tunai' THEN total ELSE 0 END), 0) as cashSales,
+                COUNT(CASE WHEN status != 'Cancelled' AND payment_method = 'Tunai' THEN 1 END) as cashCount,
+                COALESCE(SUM(CASE WHEN status != 'Cancelled' AND payment_method = 'QRIS' THEN total ELSE 0 END), 0) as qrisSales,
+                COUNT(CASE WHEN status != 'Cancelled' AND payment_method = 'QRIS' THEN 1 END) as qrisCount
+            FROM orders
+            WHERE created_at BETWEEN :start_dt AND :end_dt
+            GROUP BY DATE_FORMAT(created_at, '%Y-%m')
+            ORDER BY ym ASC
+        ");
+        $mSalesOrdersStmt->execute([':start_dt' => $startDateTime, ':end_dt' => $endDateTime]);
+        $mSalesByYm = [];
+        foreach ($mSalesOrdersStmt->fetchAll() as $r) {
+            $mSalesByYm[$r['ym']] = $r;
+        }
+
+        $mSalesItemsStmt = $pdo->prepare("
+            SELECT 
+                DATE_FORMAT(o.created_at, '%Y-%m') as ym,
+                COALESCE(SUM(oi.qty), 0) as qtySold,
+                COALESCE(SUM(oi.qty * COALESCE(p.cogs, 0)), 0) as totalCogs
+            FROM order_items oi
+            JOIN orders o ON oi.order_id = o.id
+            LEFT JOIN products p ON oi.product_id = p.id
+            WHERE o.created_at BETWEEN :start_dt AND :end_dt AND o.status != 'Cancelled'
+            GROUP BY DATE_FORMAT(o.created_at, '%Y-%m')
+        ");
+        $mSalesItemsStmt->execute([':start_dt' => $startDateTime, ':end_dt' => $endDateTime]);
+        $mItemsByYm = [];
+        foreach ($mSalesItemsStmt->fetchAll() as $r) {
+            $mItemsByYm[$r['ym']] = $r;
+        }
+
+        $monthlySales = [];
+        foreach ($mSalesByYm as $ym => $row) {
+            $ordCnt = (int)$row['orderCount'];
+            $sales  = (float)$row['totalSales'];
+            $cogs   = (float)($mItemsByYm[$ym]['totalCogs'] ?? 0);
+            $qty    = (int)($mItemsByYm[$ym]['qtySold'] ?? 0);
+            $gross  = $sales - $cogs;
+            $monthlySales[] = [
+                'month'          => (string)$ym,
+                'orderCount'     => $ordCnt,
+                'cancelledCount' => (int)$row['cancelledCount'],
+                'qtySold'        => $qty,
+                'cashSales'      => (float)$row['cashSales'],
+                'cashCount'      => (int)$row['cashCount'],
+                'qrisSales'      => (float)$row['qrisSales'],
+                'qrisCount'      => (int)$row['qrisCount'],
+                'totalSales'     => $sales,
+                'avgOrderValue'  => $ordCnt > 0 ? round($sales / $ordCnt, 0) : 0,
+                'totalCogs'      => $cogs,
+                'grossProfit'    => $gross,
+                'marginPct'      => $sales > 0 ? round(($gross / $sales) * 100, 1) : 0
+            ];
+        }
+
+        // 9B. Product Sales Performance Grouped by Month (for month filter in Sales Report)
+        $itemByMonthStmt = $pdo->prepare("
+            SELECT 
+                DATE_FORMAT(o.created_at, '%Y-%m') as ym,
+                oi.product_id as productId,
+                oi.product_name as productName,
+                oi.category,
+                COALESCE(p.cogs, 0) as cogsPerUnit,
+                SUM(oi.qty) as qtySold,
+                COALESCE(SUM(oi.subtotal), 0) as totalSales,
+                COALESCE(SUM(oi.qty * COALESCE(p.cogs, 0)), 0) as totalCogs
+            FROM order_items oi
+            JOIN orders o ON oi.order_id = o.id
+            LEFT JOIN products p ON oi.product_id = p.id
+            WHERE o.created_at BETWEEN :start_dt AND :end_dt AND o.status != 'Cancelled'
+            GROUP BY DATE_FORMAT(o.created_at, '%Y-%m'), oi.product_id, oi.product_name, oi.category, p.cogs
+            ORDER BY ym DESC, totalSales DESC
+        ");
+        $itemByMonthStmt->execute([':start_dt' => $startDateTime, ':end_dt' => $endDateTime]);
+        $itemSalesByMonth = array_map(function($row) {
+            $sales = (float)$row['totalSales'];
+            $cogs  = (float)$row['totalCogs'];
+            $gross = $sales - $cogs;
+            return [
+                'month'       => (string)$row['ym'],
+                'productId'   => (string)$row['productId'],
+                'productName' => (string)$row['productName'],
+                'category'    => (string)$row['category'],
+                'cogsPerUnit' => (float)$row['cogsPerUnit'],
+                'qtySold'     => (int)$row['qtySold'],
+                'totalSales'  => $sales,
+                'totalCogs'   => $cogs,
+                'grossProfit' => $gross,
+                'marginPct'   => $sales > 0 ? round(($gross / $sales) * 100, 1) : 0
+            ];
+        }, $itemByMonthStmt->fetchAll());
+
+        // 9C. Sales Orders List for Drill-Down in Sales Report
+        $salesOrdersStmt = $pdo->prepare("
+            SELECT 
+                o.id,
+                o.invoice_no as invoiceNo,
+                DATE_FORMAT(o.created_at, '%Y-%m') as ym,
+                o.created_at as orderDate,
+                o.customer_name as customerName,
+                o.payment_method as paymentMethod,
+                o.status,
+                o.total,
+                COALESCE(SUM(oi.qty), 0) as itemCount,
+                GROUP_CONCAT(CONCAT(oi.product_name, ' x', oi.qty) SEPARATOR ', ') as itemsSummary
+            FROM orders o
+            LEFT JOIN order_items oi ON o.id = oi.order_id
+            WHERE o.created_at BETWEEN :start_dt AND :end_dt
+            GROUP BY o.id
+            ORDER BY o.created_at DESC
+            LIMIT 1000
+        ");
+        $salesOrdersStmt->execute([':start_dt' => $startDateTime, ':end_dt' => $endDateTime]);
+        $salesOrders = array_map(function($r) {
+            return [
+                'id'            => (int)$r['id'],
+                'invoiceNo'     => (string)$r['invoiceNo'],
+                'month'         => (string)$r['ym'],
+                'orderDate'     => (string)$r['orderDate'],
+                'customerName'  => (string)($r['customerName'] ?: '-'),
+                'paymentMethod' => (string)($r['paymentMethod'] ?: '-'),
+                'status'        => (string)($r['status'] ?: 'Pending'),
+                'total'         => (float)$r['total'],
+                'itemCount'     => (int)$r['itemCount'],
+                'itemsSummary'  => (string)($r['itemsSummary'] ?: '')
+            ];
+        }, $salesOrdersStmt->fetchAll());
+
+        // 9D. Monthly Expenses Aggregation
+        $mExpStmt = $pdo->prepare("
+            SELECT 
+                DATE_FORMAT(expense_date, '%Y-%m') as ym,
+                COUNT(*) as expenseCount,
+                COALESCE(SUM(amount), 0) as totalAmount,
+                COALESCE(SUM(CASE WHEN payment_source = 'Kas Tunai (Laci)' THEN amount ELSE 0 END), 0) as cashSourceAmount,
+                COALESCE(SUM(CASE WHEN payment_source = 'Transfer Bank' THEN amount ELSE 0 END), 0) as bankSourceAmount
+            FROM expenses
+            WHERE expense_date BETWEEN :start_date AND :end_date
+            GROUP BY DATE_FORMAT(expense_date, '%Y-%m')
+            ORDER BY ym ASC
+        ");
+        $mExpStmt->execute([':start_date' => $startDate, ':end_date' => $endDate]);
+        $mExpByYm = [];
+        foreach ($mExpStmt->fetchAll() as $r) {
+            $mExpByYm[$r['ym']] = $r;
+        }
+
+        // Category breakdown per month
+        $mExpCatStmt = $pdo->prepare("
+            SELECT 
+                DATE_FORMAT(expense_date, '%Y-%m') as ym,
+                category,
+                COUNT(*) as count,
+                COALESCE(SUM(amount), 0) as amount
+            FROM expenses
+            WHERE expense_date BETWEEN :start_date AND :end_date
+            GROUP BY DATE_FORMAT(expense_date, '%Y-%m'), category
+            ORDER BY ym ASC, amount DESC
+        ");
+        $mExpCatStmt->execute([':start_date' => $startDate, ':end_date' => $endDate]);
+        $mExpCatsByYm = [];
+        foreach ($mExpCatStmt->fetchAll() as $r) {
+            $mExpCatsByYm[$r['ym']][] = [
+                'category' => (string)$r['category'],
+                'count'    => (int)$r['count'],
+                'amount'   => (float)$r['amount']
+            ];
+        }
+
+        $monthlyExpenses = [];
+        foreach ($mExpByYm as $ym => $row) {
+            $amt = (float)$row['totalAmount'];
+            $monthlyExpenses[] = [
+                'month'            => (string)$ym,
+                'expenseCount'     => (int)$row['expenseCount'],
+                'cashSourceAmount' => (float)$row['cashSourceAmount'],
+                'bankSourceAmount' => (float)$row['bankSourceAmount'],
+                'totalAmount'      => $amt,
+                'sharePct'         => $totalExpenses > 0 ? round(($amt / $totalExpenses) * 100, 1) : 0,
+                'categories'       => $mExpCatsByYm[$ym] ?? []
+            ];
+        }
+
+        // 9E. Detailed Expense Records in Period (for drill-down in Expenses Report)
+        $expRecStmt = $pdo->prepare("
+            SELECT 
+                id,
+                DATE_FORMAT(expense_date, '%Y-%m') as ym,
+                expense_date as expenseDate,
+                category,
+                title,
+                payment_source as paymentSource,
+                CAST(amount AS DECIMAL(14,2)) as amount,
+                notes
+            FROM expenses
+            WHERE expense_date BETWEEN :start_date AND :end_date
+            ORDER BY expense_date DESC, id DESC
+            LIMIT 1000
+        ");
+        $expRecStmt->execute([':start_date' => $startDate, ':end_date' => $endDate]);
+        $expenseRecords = array_map(function($r) {
+            return [
+                'id'            => (int)$r['id'],
+                'month'         => (string)$r['ym'],
+                'expenseDate'   => (string)$r['expenseDate'],
+                'category'      => (string)($r['category'] ?: 'Operasional'),
+                'title'         => (string)($r['title'] ?: '-'),
+                'paymentSource' => (string)($r['paymentSource'] ?: 'Kas Tunai (Laci)'),
+                'amount'        => (float)$r['amount'],
+                'notes'         => (string)($r['notes'] ?? '')
+            ];
+        }, $expRecStmt->fetchAll());
+
+        // 9F. Combined Monthly P&L Summary
+        $allMonthsMap = [];
+        foreach ($monthlySales as $ms) {
+            $allMonthsMap[$ms['month']] = [
+                'month'        => $ms['month'],
+                'orderCount'   => $ms['orderCount'],
+                'sales'        => $ms['totalSales'],
+                'cogs'         => $ms['totalCogs'],
+                'grossProfit'  => $ms['grossProfit'],
+                'expenseCount' => 0,
+                'expenses'     => 0.0,
+                'netProfit'    => $ms['grossProfit']
+            ];
+        }
+        foreach ($monthlyExpenses as $me) {
+            $ym = $me['month'];
+            if (!isset($allMonthsMap[$ym])) {
+                $allMonthsMap[$ym] = [
+                    'month'        => $ym,
+                    'orderCount'   => 0,
+                    'sales'        => 0.0,
+                    'cogs'         => 0.0,
+                    'grossProfit'  => 0.0,
+                    'expenseCount' => 0,
+                    'expenses'     => 0.0,
+                    'netProfit'    => 0.0
+                ];
+            }
+            $allMonthsMap[$ym]['expenseCount'] = $me['expenseCount'];
+            $allMonthsMap[$ym]['expenses']     = $me['totalAmount'];
+            $allMonthsMap[$ym]['netProfit']    = $allMonthsMap[$ym]['grossProfit'] - $me['totalAmount'];
+        }
+        ksort($allMonthsMap);
+        $monthlyPL = array_values($allMonthsMap);
+
         jsonSuccess([
             'period' => [
                 'startDate' => $startDate,
@@ -2590,7 +2847,13 @@ switch ($action) {
             ],
             'expensesByCategory' => $expensesByCategory,
             'itemSales'          => $itemSales,
-            'dailyTrend'         => $dailyTrend
+            'itemSalesByMonth'   => $itemSalesByMonth,
+            'salesOrders'        => $salesOrders,
+            'dailyTrend'         => $dailyTrend,
+            'monthlySales'       => $monthlySales,
+            'monthlyExpenses'    => $monthlyExpenses,
+            'expenseRecords'     => $expenseRecords,
+            'monthlyPL'          => $monthlyPL
         ]);
         break;
 

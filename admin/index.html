@@ -18,9 +18,12 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <!-- Modular Stylesheets -->
-  <link rel="stylesheet" href="/admin/css/admin-base.css?v=6.3.7">
-  <link rel="stylesheet" href="/admin/css/pos.css?v=6.3.7">
-  <link rel="stylesheet" href="/admin/css/receipt.css?v=6.3.7">
+  <link rel="stylesheet" href="/admin/css/admin-base.css?v=6.3.5">
+  <link rel="stylesheet" href="/admin/css/pos.css?v=6.3.5">
+  <link rel="stylesheet" href="/admin/css/receipt.css?v=6.3.5">
+  <link rel="stylesheet" href="/admin/css/admin-base.css?v=6.4.0">
+  <link rel="stylesheet" href="/admin/css/pos.css?v=6.4.0">
+  <link rel="stylesheet" href="/admin/css/receipt.css?v=6.4.0">
 </head>
 
 <body>
@@ -1088,7 +1091,7 @@
         <!-- Print Header (Visible only when printing) -->
         <div class="report-print-header">
           <h2 style="font-family:'Outfit', sans-serif; font-size: 22px; color: #3b1f12; margin-bottom: 4px;">DjaCo Coffee</h2>
-          <div style="font-size: 14px; font-weight: 700; color: #5c3523; text-transform: uppercase; letter-spacing: 1px;">Laporan Keuangan & Penjualan Lengkap (P&L)</div>
+          <div id="repPrintTitleLabel" style="font-size: 14px; font-weight: 700; color: #5c3523; text-transform: uppercase; letter-spacing: 1px;">Laporan Keuangan & Penjualan Lengkap (P&L)</div>
           <div id="repPrintPeriodLabel" style="font-size: 12px; color: #666; margin-top: 6px;">Periode: -</div>
         </div>
 
@@ -1099,9 +1102,10 @@
             <div class="period-btn-group" id="reportPeriodBtnGroup">
               <button type="button" class="period-btn" onclick="setReportPeriod('today')">Hari Ini</button>
               <button type="button" class="period-btn" onclick="setReportPeriod('7days')">7 Hari</button>
-              <button type="button" class="period-btn active" onclick="setReportPeriod('thismonth')">Bulan Ini</button>
+              <button type="button" class="period-btn" onclick="setReportPeriod('thismonth')">Bulan Ini</button>
               <button type="button" class="period-btn" onclick="setReportPeriod('lastmonth')">Bulan Lalu</button>
-              <button type="button" class="period-btn" onclick="setReportPeriod('thisyear')">Tahun Ini</button>
+              <button type="button" class="period-btn active" onclick="setReportPeriod('thisyear')">Tahun Ini</button>
+              <button type="button" class="period-btn" onclick="setReportPeriod('all')">Semua</button>
               <button type="button" class="period-btn" onclick="setReportPeriod('custom')"><i class="fa-regular fa-calendar"></i> Kustom</button>
             </div>
           </div>
@@ -1114,8 +1118,8 @@
           </div>
 
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;" class="report-action-buttons">
-            <button type="button" class="btn btn-sm btn-outline" onclick="downloadReportsCSV()" title="Download Laporan Format CSV / Excel">
-              <i class="fa-solid fa-file-csv"></i> Export CSV
+            <button type="button" class="btn btn-sm btn-outline" onclick="downloadReportsCSV()" title="Download Laporan Lengkap Format CSV / Excel">
+              <i class="fa-solid fa-file-csv"></i> Export CSV Lengkap
             </button>
             <button type="button" class="btn btn-sm btn-primary" onclick="printFinancialReport()" title="Cetak Laporan Format Dokumen A4">
               <i class="fa-solid fa-print"></i> Cetak (A4)
@@ -1124,6 +1128,24 @@
               <i class="fa-solid fa-spinner fa-spin"></i>
             </span>
           </div>
+        </div>
+
+        <!-- Sub-Tab Navigation: Ringkasan Keuangan vs Laporan Penjualan vs Laporan Pengeluaran -->
+        <div class="report-subtabs no-print" id="reportSubtabBar" role="tablist">
+          <button type="button" class="report-subtab-btn active" id="btnSubtab-overview" onclick="switchReportSubtab('overview')" role="tab">
+            <i class="fa-solid fa-chart-pie"></i>
+            <span>Ringkasan Keuangan (P&L)</span>
+          </button>
+          <button type="button" class="report-subtab-btn" id="btnSubtab-sales" onclick="switchReportSubtab('sales')" role="tab">
+            <i class="fa-solid fa-bag-shopping"></i>
+            <span>Laporan Penjualan</span>
+            <span class="report-subtab-badge" id="badgeSubtabSales">0 bln</span>
+          </button>
+          <button type="button" class="report-subtab-btn" id="btnSubtab-expenses" onclick="switchReportSubtab('expenses')" role="tab">
+            <i class="fa-solid fa-receipt"></i>
+            <span>Laporan Pengeluaran</span>
+            <span class="report-subtab-badge" id="badgeSubtabExpenses">0 bln</span>
+          </button>
         </div>
 
         <!-- Period Summary Alert / Header Subtitle -->
@@ -1136,431 +1158,731 @@
           </div>
         </div>
 
-        <!-- Executive Financial Cards (P&L Income Statement) -->
-        <div class="report-kpi-grid">
-          <!-- 1. Omset Penjualan Bersih -->
-          <div class="report-kpi-card">
-            <div class="kpi-label">
-              <span>Total Omset Bersih</span>
-              <i class="fa-solid fa-wallet" style="color: var(--gold);"></i>
+        <!-- ========================================================= -->
+        <!-- SUB-TAB 1: RINGKASAN KEUANGAN (P&L, ARUS KAS, HUTANG)     -->
+        <!-- ========================================================= -->
+        <div class="report-subtab-panel active" id="reportSubtab-overview">
+          <!-- Executive Financial Cards (P&L Income Statement) -->
+          <div class="report-kpi-grid">
+            <!-- 1. Omset Penjualan Bersih -->
+            <div class="report-kpi-card">
+              <div class="kpi-label">
+                <span>Total Omset Bersih</span>
+                <i class="fa-solid fa-wallet" style="color: var(--gold);"></i>
+              </div>
+              <div class="kpi-value" id="rep-net-sales">Rp0</div>
+              <div class="kpi-sub" id="rep-sales-sub"><i class="fa-solid fa-circle-check" style="color: var(--success);"></i> 0 transaksi sukses</div>
             </div>
-            <div class="kpi-value" id="rep-net-sales">Rp0</div>
-            <div class="kpi-sub" id="rep-sales-sub"><i class="fa-solid fa-circle-check" style="color: var(--success);"></i> 0 transaksi sukses</div>
+
+            <!-- 2. COGS (HPP Bahan Terpakai) -->
+            <div class="report-kpi-card">
+              <div class="kpi-label">
+                <span>HPP Bahan (COGS)</span>
+                <i class="fa-solid fa-boxes-stacked" style="color: #b45309;"></i>
+              </div>
+              <div class="kpi-value" id="rep-cogs" style="color: #b45309;">Rp0</div>
+              <div class="kpi-sub" id="rep-cogs-sub"><i class="fa-solid fa-percent"></i> 0% dari omset</div>
+            </div>
+
+            <!-- 3. Laba Kotor (Gross Profit) -->
+            <div class="report-kpi-card">
+              <div class="kpi-label">
+                <span>Laba Kotor (Gross)</span>
+                <i class="fa-solid fa-scale-balanced" style="color: var(--coffee);"></i>
+              </div>
+              <div class="kpi-value" id="rep-gross-profit">Rp0</div>
+              <div class="kpi-sub" id="rep-gross-sub"><i class="fa-solid fa-chart-line"></i> Margin kotor: 0%</div>
+            </div>
+
+            <!-- 4. Beban Operasional -->
+            <div class="report-kpi-card">
+              <div class="kpi-label">
+                <span>Beban Operasional</span>
+                <i class="fa-solid fa-receipt" style="color: var(--danger);"></i>
+              </div>
+              <div class="kpi-value" id="rep-expenses" style="color: var(--danger);">Rp0</div>
+              <div class="kpi-sub" id="rep-expenses-sub"><i class="fa-solid fa-list-check"></i> 0 pos beban toko</div>
+            </div>
+
+            <!-- 5. Laba Bersih (Net Profit) -->
+            <div class="report-kpi-card highlight-profit" id="rep-net-profit-card">
+              <div class="kpi-label">
+                <span>Laba Bersih (Net)</span>
+                <i class="fa-solid fa-coins" style="color: var(--success);"></i>
+              </div>
+              <div class="kpi-value" id="rep-net-profit" style="color: var(--success);">Rp0</div>
+              <div class="kpi-sub" id="rep-net-sub"><i class="fa-solid fa-trophy" style="color: var(--success);"></i> Net Margin: 0%</div>
+            </div>
           </div>
 
-          <!-- 2. COGS (HPP Bahan Terpakai) -->
-          <div class="report-kpi-card">
-            <div class="kpi-label">
-              <span>HPP Bahan (COGS)</span>
-              <i class="fa-solid fa-boxes-stacked" style="color: #b45309;"></i>
+          <!-- Ringkasan Laba Rugi (P&L) Per Bulan -->
+          <div class="panel" style="margin-top: 22px;">
+            <div class="panel-title" style="flex-wrap: wrap; gap: 10px;">
+              <div>
+                <i class="fa-solid fa-table-columns"></i> Rekap Laba Rugi (P&L) Per Bulan
+                <div style="font-size: 12px; font-weight: 500; color: #8c7365;">Perbandingan omset penjualan, HPP, pengeluaran operasional, dan laba bersih tiap bulan</div>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;" class="no-print">
+                <button type="button" class="btn btn-sm btn-outline" onclick="switchReportSubtab('sales')" style="font-size: 12px;">
+                  <i class="fa-solid fa-bag-shopping"></i> Buka Laporan Penjualan
+                </button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="switchReportSubtab('expenses')" style="font-size: 12px;">
+                  <i class="fa-solid fa-receipt"></i> Buka Laporan Pengeluaran
+                </button>
+              </div>
             </div>
-            <div class="kpi-value" id="rep-cogs" style="color: #b45309;">Rp0</div>
-            <div class="kpi-sub" id="rep-cogs-sub"><i class="fa-solid fa-percent"></i> 0% dari omset</div>
+            <div style="overflow-x: auto;">
+              <table class="data-table" id="reportMonthlyPLTable">
+                <thead>
+                  <tr>
+                    <th>Bulan</th>
+                    <th style="text-align: center;">Order</th>
+                    <th style="text-align: right;">Omset Penjualan</th>
+                    <th style="text-align: right;">HPP (COGS)</th>
+                    <th style="text-align: right;">Laba Kotor</th>
+                    <th style="text-align: right;">Pengeluaran</th>
+                    <th style="text-align: right;">Laba Bersih</th>
+                    <th style="text-align: right;" class="no-print">Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="reportMonthlyPLBody">
+                  <!-- Dynamically populated -->
+                </tbody>
+                <tfoot id="reportMonthlyPLFoot" style="font-weight: 800; background: #f6ebd9;">
+                  <!-- Dynamically populated -->
+                </tfoot>
+              </table>
+            </div>
           </div>
 
-          <!-- 3. Laba Kotor (Gross Profit) -->
-          <div class="report-kpi-card">
-            <div class="kpi-label">
-              <span>Laba Kotor (Gross)</span>
-              <i class="fa-solid fa-scale-balanced" style="color: var(--coffee);"></i>
+          <!-- Charts Grid (Trend & Expenses Composition) -->
+          <div class="report-charts-grid" style="margin-top: 22px;">
+            <!-- Daily Trend Chart -->
+            <div class="panel" style="margin-bottom: 0;">
+              <div class="panel-title">
+                <span><i class="fa-solid fa-chart-area"></i> Tren Penjualan Harian</span>
+                <span style="font-size: 11px; font-weight: 500; color: #8c7365;">Omset per Tanggal</span>
+              </div>
+              <div class="chart-container" style="height: 280px;">
+                <canvas id="reportTrendChart"></canvas>
+              </div>
             </div>
-            <div class="kpi-value" id="rep-gross-profit">Rp0</div>
-            <div class="kpi-sub" id="rep-gross-sub"><i class="fa-solid fa-chart-line"></i> Margin kotor: 0%</div>
+
+            <!-- Expenses Composition & Payment Breakdown -->
+            <div style="display: flex; flex-direction: column; gap: 20px;">
+              <div class="panel" style="margin-bottom: 0;">
+                <div class="panel-title">
+                  <span><i class="fa-solid fa-chart-pie"></i> Komposisi Beban</span>
+                </div>
+                <div style="position: relative; height: 160px; display: flex; align-items: center; justify-content: center;">
+                  <canvas id="reportExpenseChart"></canvas>
+                </div>
+              </div>
+
+              <!-- Payment Methods Box -->
+              <div class="panel" style="margin-bottom: 0;">
+                <div class="panel-title">
+                  <span><i class="fa-solid fa-credit-card"></i> Metode Pembayaran</span>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                  <div class="payment-summary-box">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <i class="fa-solid fa-qrcode" style="font-size: 20px; color: var(--coffee);"></i>
+                      <div>
+                        <div style="font-weight: 700; font-size: 13px;">QRIS Dinamis</div>
+                        <div style="font-size: 11px; color: #8c7365;" id="rep-qris-count">0 transaksi</div>
+                      </div>
+                    </div>
+                    <div style="text-align: right;">
+                      <div style="font-weight: 800; font-size: 14px; color: var(--coffee);" id="rep-qris-sales">Rp0</div>
+                      <div style="font-size: 11px; color: var(--gold); font-weight: 700;" id="rep-qris-pct">0%</div>
+                    </div>
+                  </div>
+
+                  <div class="payment-summary-box">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <i class="fa-solid fa-money-bill-wave" style="font-size: 20px; color: var(--success);"></i>
+                      <div>
+                        <div style="font-weight: 700; font-size: 13px;">Tunai (Cash)</div>
+                        <div style="font-size: 11px; color: #8c7365;" id="rep-cash-count">0 transaksi</div>
+                      </div>
+                    </div>
+                    <div style="text-align: right;">
+                      <div style="font-weight: 800; font-size: 14px; color: var(--coffee);" id="rep-cash-sales">Rp0</div>
+                      <div style="font-size: 11px; color: var(--success); font-weight: 700;" id="rep-cash-pct">0%</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <!-- 4. Beban Operasional -->
-          <div class="report-kpi-card">
-            <div class="kpi-label">
-              <span>Beban Operasional</span>
-              <i class="fa-solid fa-receipt" style="color: var(--danger);"></i>
+          <!-- PANEL: CASH & BANK LEDGER REPORT (ARUS KAS & SISA UANG KAS) -->
+          <div class="panel" style="margin-top: 24px;" id="reportCashLedgerPanel">
+            <div class="panel-title" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+              <div>
+                <i class="fa-solid fa-vault"></i> Laporan Arus Kas & Sisa Saldo Uang Kas
+                <div style="font-size: 12px; font-weight: 500; color: #8c7365;">
+                  Pemasukan kas riil, pengeluaran kas riil pada periode ini, dan posisi uang kas yang wajib tersedia saat ini
+                </div>
+              </div>
+              <div id="rep-cashflow-net-badge"></div>
             </div>
-            <div class="kpi-value" id="rep-expenses" style="color: var(--danger);">Rp0</div>
-            <div class="kpi-sub" id="rep-expenses-sub"><i class="fa-solid fa-list-check"></i> 0 pos beban toko</div>
+
+            <!-- Section A: Posisi Sisa Saldo Uang Kas (Real-Time Balances) -->
+            <div style="margin-bottom: 20px;">
+              <div style="font-size: 12px; font-weight: 700; color: var(--coffee); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px;">
+                <i class="fa-solid fa-wallet"></i> 1. Posisi Sisa Uang Kas Saat Ini (Sisa Saldo Kas Toko)
+              </div>
+              <div class="cash-grid" style="margin-bottom: 0;">
+                <div class="cash-balance-card cash-card-drawer">
+                  <div class="cash-icon-box"><i class="fa-solid fa-cash-register"></i></div>
+                  <div class="cash-info">
+                    <div class="cash-lbl">Sisa Kas Fisik (Laci Kasir)</div>
+                    <div class="cash-val val-cash-drawer" id="rep-cash-drawer-balance">Rp0</div>
+                    <div class="cash-sub"><i class="fa-solid fa-money-bill-wave"></i> Uang fisik wajib ada di laci</div>
+                  </div>
+                </div>
+                <div class="cash-balance-card cash-card-bank">
+                  <div class="cash-icon-box"><i class="fa-solid fa-building-columns"></i></div>
+                  <div class="cash-info">
+                    <div class="cash-lbl">Sisa Kas Bank & QRIS</div>
+                    <div class="cash-val val-cash-bank" id="rep-cash-bank-balance">Rp0</div>
+                    <div class="cash-sub"><i class="fa-solid fa-qrcode"></i> Saldo rekening bank & settlement QRIS</div>
+                  </div>
+                </div>
+                <div class="cash-balance-card cash-card-total">
+                  <div class="cash-icon-box"><i class="fa-solid fa-vault"></i></div>
+                  <div class="cash-info">
+                    <div class="cash-lbl">Total Uang Kas Tersedia</div>
+                    <div class="cash-val val-cash-total" id="rep-cash-total-balance">Rp0</div>
+                    <div class="cash-sub"><i class="fa-solid fa-coins"></i> Total dana likuid (Laci + Bank)</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Section B: Aliran Kas Masuk & Keluar Periode Ini (Cash Flow Statement) -->
+            <div style="margin-top: 20px;">
+              <div style="font-size: 12px; font-weight: 700; color: var(--coffee); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px;">
+                <i class="fa-solid fa-money-bill-transfer"></i> 2. Rincian Pemasukan & Pengeluaran Kas Periode Terpilih
+              </div>
+
+              <!-- 3 Summary Flow Cards -->
+              <div class="overview-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 16px;">
+                <div class="stat-card" style="border-left: 4px solid var(--success);">
+                  <span class="card-lbl">Total Uang Masuk</span>
+                  <span class="card-val" id="rep-cashflow-total-in" style="color: var(--success);">Rp0</span>
+                  <div class="card-footer"><i class="fa-solid fa-arrow-down-long"></i> Penjualan Tunai + QRIS + Modal Pinjam</div>
+                </div>
+                <div class="stat-card" style="border-left: 4px solid var(--danger);">
+                  <span class="card-lbl">Total Uang Keluar</span>
+                  <span class="card-val" id="rep-cashflow-total-out" style="color: var(--danger);">Rp0</span>
+                  <div class="card-footer"><i class="fa-solid fa-arrow-up-long"></i> Beban Toko + Cicilan Pokok Hutang</div>
+                </div>
+                <div class="stat-card" style="border-left: 4px solid var(--gold);">
+                  <span class="card-lbl">Arus Kas Bersih (Net)</span>
+                  <span class="card-val" id="rep-cashflow-period-net">Rp0</span>
+                  <div class="card-footer"><i class="fa-solid fa-scale-balanced"></i> Selisih Kas Masuk − Kas Keluar</div>
+                </div>
+              </div>
+
+              <!-- Two-column Detailed Breakdown Table: Kas Laci vs Kas Bank -->
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px;">
+                <!-- Left Column: Akun Kas Tunai (Laci Kasir) -->
+                <div style="background: var(--light); border: 1px solid var(--border); border-radius: 16px; padding: 16px 20px;">
+                  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+                    <span style="font-weight: 700; font-size: 13px; color: #1d4ed8;">
+                      <i class="fa-solid fa-cash-register"></i> Arus Kas Tunai (Laci Toko)
+                    </span>
+                    <span style="font-size: 11px; font-weight: 700;" id="rep-flow-drawer-net">Rp0</span>
+                  </div>
+                  <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12px;">
+                    <div style="display: flex; justify-content: space-between;">
+                      <span style="color:#5c3523;"><i class="fa-solid fa-plus" style="color:var(--success);"></i> Penjualan Tunai Kasir:</span>
+                      <b id="rep-flow-cash-in" style="color:var(--coffee);">Rp0</b>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                      <span style="color:#5c3523;"><i class="fa-solid fa-plus" style="color:var(--success);"></i> Modal Masuk ke Laci:</span>
+                      <b id="rep-flow-cash-loan" style="color:var(--coffee);">Rp0</b>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                      <span style="color:#5c3523;"><i class="fa-solid fa-minus" style="color:var(--danger);"></i> Beban Dibayar Tunai (Laci):</span>
+                      <b id="rep-flow-cash-exp" style="color:var(--danger);">Rp0</b>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                      <span style="color:#5c3523;"><i class="fa-solid fa-minus" style="color:var(--danger);"></i> Cicilan Hutang Tunai:</span>
+                      <b id="rep-flow-cash-debt" style="color:var(--danger);">Rp0</b>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                      <span style="color:#5c3523;"><i class="fa-solid fa-arrow-right-arrow-left" style="color:#b45309;"></i> Setoran Laci ke Bank:</span>
+                      <b id="rep-flow-cash-tobank" style="color:#b45309;">Rp0</b>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;" id="rep-flow-drawer-adj-row">
+                      <span style="color:#5c3523;"><i class="fa-solid fa-sliders" style="color:#2563eb;"></i> Penyesuaian Saldo Kas Laci:</span>
+                      <b id="rep-flow-drawer-adj" style="color:#2563eb;">Rp0</b>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Right Column: Akun Kas Bank & QRIS (Rekening Usaha) -->
+                <div style="background: var(--light); border: 1px solid var(--border); border-radius: 16px; padding: 16px 20px;">
+                  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+                    <span style="font-weight: 700; font-size: 13px; color: #047857;">
+                      <i class="fa-solid fa-building-columns"></i> Arus Kas Bank & QRIS
+                    </span>
+                    <span style="font-size: 11px; font-weight: 700;" id="rep-flow-bank-net">Rp0</span>
+                  </div>
+                  <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12px;">
+                    <div style="display: flex; justify-content: space-between;">
+                      <span style="color:#5c3523;"><i class="fa-solid fa-plus" style="color:var(--success);"></i> Penjualan QRIS (Masuk Rekening):</span>
+                      <b id="rep-flow-qris-in" style="color:var(--coffee);">Rp0</b>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                      <span style="color:#5c3523;"><i class="fa-solid fa-plus" style="color:var(--success);"></i> Modal Pinjaman Masuk ke Bank:</span>
+                      <b id="rep-flow-bank-loan" style="color:var(--coffee);">Rp0</b>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                      <span style="color:#5c3523;"><i class="fa-solid fa-minus" style="color:var(--danger);"></i> Beban Operasional Transfer Bank:</span>
+                      <b id="rep-flow-bank-exp" style="color:var(--danger);">Rp0</b>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                      <span style="color:#5c3523;"><i class="fa-solid fa-minus" style="color:var(--danger);"></i> Cicilan Hutang via Transfer Bank:</span>
+                      <b id="rep-flow-bank-debt" style="color:var(--danger);">Rp0</b>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;" id="rep-flow-bank-adj-row">
+                      <span style="color:#5c3523;"><i class="fa-solid fa-sliders" style="color:#059669;"></i> Penyesuaian Saldo Bank:</span>
+                      <b id="rep-flow-bank-adj" style="color:#059669;">Rp0</b>
+                    </div>
+                    <div style="font-size: 11px; color: #8c7365; margin-top: 4px;">
+                      *QRIS BRI (DJACO COFFEE) di-settle otomatis ke rekening bank usaha terdaftar.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <!-- 5. Laba Bersih (Net Profit) -->
-          <div class="report-kpi-card highlight-profit" id="rep-net-profit-card">
-            <div class="kpi-label">
-              <span>Laba Bersih (Net)</span>
-              <i class="fa-solid fa-coins" style="color: var(--success);"></i>
-            </div>
-            <div class="kpi-value" id="rep-net-profit" style="color: var(--success);">Rp0</div>
-            <div class="kpi-sub" id="rep-net-sub"><i class="fa-solid fa-trophy" style="color: var(--success);"></i> Net Margin: 0%</div>
-          </div>
-        </div>
-
-        <!-- Charts Grid (Trend & Expenses Composition) -->
-        <div class="report-charts-grid">
-          <!-- Daily Trend Chart -->
-          <div class="panel" style="margin-bottom: 0;">
+          <!-- LIABILITIES & DEBT REPAYMENTS REPORT -->
+          <div class="panel" style="margin-top: 24px;">
             <div class="panel-title">
-              <span><i class="fa-solid fa-chart-area"></i> Tren Penjualan & Laba Harian</span>
-              <span style="font-size: 11px; font-weight: 500; color: #8c7365;">Nominal Omset vs Laba</span>
+              <div>
+                <i class="fa-solid fa-scale-balanced"></i> Laporan Posisi Hutang & Cicilan Modal Usaha
+                <div style="font-size: 12px; font-weight: 500; color: #8c7365;">Posisi liabilitas modal, cicilan terbayar pada periode ini, dan analisis arus kas bersih</div>
+              </div>
             </div>
-            <div class="chart-container" style="height: 280px;">
-              <canvas id="reportTrendChart"></canvas>
+
+            <!-- Debt Summary KPI Cards -->
+            <div class="stats-grid" style="margin-bottom: 20px;">
+              <div class="stat-card" style="padding: 14px 16px;">
+                <span class="card-lbl">Total Plafon Pinjaman</span>
+                <span class="card-val" id="rep-total-debt" style="font-size: 20px; color: var(--coffee);">Rp0</span>
+                <div class="card-footer"><i class="fa-solid fa-file-invoice-dollar"></i> Modal awal dari hutang</div>
+              </div>
+              <div class="stat-card" style="padding: 14px 16px;">
+                <span class="card-lbl">Total Sudah Dicicil</span>
+                <span class="card-val" id="rep-total-debt-paid" style="font-size: 20px; color: var(--success);">Rp0</span>
+                <div class="card-footer"><i class="fa-solid fa-circle-check"></i> Akumulasi semua setoran</div>
+              </div>
+              <div class="stat-card" style="padding: 14px 16px;">
+                <span class="card-lbl">Sisa Hutang Berjalan</span>
+                <span class="card-val" id="rep-total-debt-remaining" style="font-size: 20px; color: var(--danger);">Rp0</span>
+                <div class="card-footer"><i class="fa-solid fa-hourglass-half"></i> Sisa kewajiban aktif</div>
+              </div>
+              <div class="stat-card" style="padding: 14px 16px;">
+                <span class="card-lbl">Cicilan di Periode Ini</span>
+                <span class="card-val" id="rep-period-debt-paid" style="font-size: 20px; color: var(--gold);">Rp0</span>
+                <div class="card-footer"><i class="fa-solid fa-calendar-check"></i> Setoran selama periode laporan</div>
+              </div>
+            </div>
+
+            <!-- Cash Flow Insight Box -->
+            <div style="background: linear-gradient(135deg, #fffaf1, #f6ebd9); border: 1px solid #d9b98c; border-radius: 14px; padding: 16px 20px; margin-bottom: 22px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 8px;">
+                <span style="font-weight: 800; font-size: 14px; color: var(--coffee);">
+                  <i class="fa-solid fa-money-bill-transfer"></i> Analisis Arus Kas Bersih (Free Cashflow)
+                </span>
+                <div id="rep-cf-status-badge"></div>
+              </div>
+              <div style="display: flex; flex-wrap: wrap; gap: 20px; font-size: 13px; color: #5c3523;">
+                <div>Laba Bersih Toko: <b id="rep-cf-net-profit" style="color:var(--coffee);">Rp0</b></div>
+                <div>− Cicilan Hutang Periode Ini: <b id="rep-cf-debt-paid" style="color:var(--danger);">Rp0</b></div>
+                <div>= <b>Arus Kas Bersih Tersisa:</b> <b id="rep-cf-free-cashflow" style="font-size: 15px;">Rp0</b></div>
+              </div>
+              <div style="font-size: 11px; color: #8c7365; margin-top: 6px;">
+                *Catatan: Pokok cicilan hutang mengurangi kas tersedia namun bukan merupakan beban operasional (tidak mengurangi laba kotor/bersih kafe).
+              </div>
+            </div>
+
+            <!-- Table 1: Master Pinjaman Status -->
+            <h4 style="font-size: 14px; color: var(--coffee); margin-bottom: 8px;">
+              <i class="fa-solid fa-building-columns"></i> Status Seluruh Pinjaman Modal
+            </h4>
+            <div style="overflow-x: auto; margin-bottom: 24px;">
+              <table class="data-table" id="reportDebtsTable">
+                <thead>
+                  <tr>
+                    <th>Kreditur / Sumber Pinjaman</th>
+                    <th>Tgl Mulai</th>
+                    <th style="text-align: right;">Total Pokok</th>
+                    <th style="text-align: right;">Sudah Dicicil</th>
+                    <th style="text-align: right;">Sisa Hutang</th>
+                    <th style="text-align: center;">Pelunasan</th>
+                    <th style="text-align: center;">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="reportDebtsTableBody">
+                  <!-- Dynamically populated -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Table 2: Rincian Cicilan di Periode Laporan -->
+            <h4 style="font-size: 14px; color: var(--coffee); margin-bottom: 8px;">
+              <i class="fa-solid fa-clock-rotate-left"></i> Rincian Pembayaran Cicilan Pada Periode Ini
+            </h4>
+            <div style="overflow-x: auto;">
+              <table class="data-table" id="reportPeriodPaymentsTable">
+                <thead>
+                  <tr>
+                    <th style="width: 40px; text-align: center;">No</th>
+                    <th>Tanggal Bayar</th>
+                    <th>No Bukti Cicilan</th>
+                    <th>Kreditur / Pinjaman</th>
+                    <th style="text-align: right;">Nominal Dicicil</th>
+                    <th>Metode & Catatan</th>
+                  </tr>
+                </thead>
+                <tbody id="reportPeriodPaymentsBody">
+                  <!-- Dynamically populated -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- SUB-TAB 2: LAPORAN PENJUALAN (BREAKDOWN PER BULAN)        -->
+        <!-- ========================================================= -->
+        <div class="report-subtab-panel" id="reportSubtab-sales">
+          <!-- Sales KPI Summary -->
+          <div class="overview-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom: 20px;">
+            <div class="stat-card" style="border-left: 4px solid var(--gold);">
+              <span class="card-lbl">Total Omset Penjualan</span>
+              <span class="card-val" id="rep-sales-tab-total" style="color: var(--coffee);">Rp0</span>
+              <div class="card-footer" id="rep-sales-tab-months"><i class="fa-solid fa-calendar"></i> 0 bulan tercatat</div>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid var(--coffee);">
+              <span class="card-lbl">Total Transaksi Sukses</span>
+              <span class="card-val" id="rep-sales-tab-orders" style="color: var(--coffee);">0</span>
+              <div class="card-footer" id="rep-sales-tab-avg"><i class="fa-solid fa-calculator"></i> Rata-rata Rp0 / order</div>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid var(--success);">
+              <span class="card-lbl">Total Laba Kotor</span>
+              <span class="card-val" id="rep-sales-tab-gross" style="color: var(--success);">Rp0</span>
+              <div class="card-footer" id="rep-sales-tab-qty"><i class="fa-solid fa-mug-hot"></i> 0 item terjual</div>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid #2563eb;">
+              <span class="card-lbl">Tunai vs QRIS</span>
+              <span class="card-val" id="rep-sales-tab-qris-ratio" style="color: #1d4ed8; font-size: 16px;">QRIS 0% / Tunai 0%</span>
+              <div class="card-footer" id="rep-sales-tab-methods"><i class="fa-solid fa-qrcode"></i> QRIS Rp0 · Tunai Rp0</div>
             </div>
           </div>
 
-          <!-- Expenses Composition & Payment Breakdown -->
-          <div style="display: flex; flex-direction: column; gap: 20px;">
-            <div class="panel" style="margin-bottom: 0;">
-              <div class="panel-title">
-                <span><i class="fa-solid fa-chart-pie"></i> Komposisi Beban</span>
+          <!-- Monthly Sales Chart -->
+          <div class="panel" style="margin-bottom: 22px;">
+            <div class="panel-title" style="flex-wrap: wrap; gap: 10px;">
+              <div>
+                <i class="fa-solid fa-chart-column"></i> Grafik Penjualan Per Bulan (Tunai vs QRIS)
+                <div style="font-size: 12px; font-weight: 500; color: #8c7365;">Perbandingan omset penjualan bulanan berdasarkan metode pembayaran</div>
               </div>
-              <div style="position: relative; height: 160px; display: flex; align-items: center; justify-content: center;">
-                <canvas id="reportExpenseChart"></canvas>
+              <button type="button" class="btn btn-sm btn-outline no-print" onclick="downloadSalesReportCSV()" title="Export Laporan Penjualan Per Bulan ke CSV">
+                <i class="fa-solid fa-file-csv"></i> Export CSV Penjualan
+              </button>
+            </div>
+            <div class="chart-container" style="height: 270px;">
+              <canvas id="reportMonthlySalesChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Monthly Sales Breakdown Table -->
+          <div class="panel" style="margin-bottom: 22px;">
+            <div class="panel-title" style="flex-wrap: wrap; gap: 10px;">
+              <div>
+                <i class="fa-solid fa-calendar-check"></i> Breakdown Laporan Penjualan Per Bulan
+                <div style="font-size: 12px; font-weight: 500; color: #8c7365;">Klik salah satu bulan untuk melihat rincian produk terjual & daftar transaksi bulan tersebut</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline no-print" id="btnSalesShowAllMonths" onclick="selectSalesMonthFilter('ALL')" style="display: none; font-size: 12px;">
+                <i class="fa-solid fa-rotate-left"></i> Tampilkan Semua Bulan
+              </button>
+            </div>
+            <div style="overflow-x: auto;">
+              <table class="data-table" id="reportMonthlySalesTable">
+                <thead>
+                  <tr>
+                    <th>Bulan</th>
+                    <th style="text-align: center;">Order</th>
+                    <th style="text-align: center;">Qty Item</th>
+                    <th style="text-align: right;">Tunai (Cash)</th>
+                    <th style="text-align: right;">QRIS</th>
+                    <th style="text-align: right;">Total Omset</th>
+                    <th style="text-align: right;">Total HPP</th>
+                    <th style="text-align: right;">Laba Kotor</th>
+                    <th style="text-align: right;">Margin %</th>
+                    <th style="text-align: right;" class="no-print">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="reportMonthlySalesBody">
+                  <!-- Dynamically populated -->
+                </tbody>
+                <tfoot id="reportMonthlySalesFoot" style="font-weight: 800; background: #f6ebd9;">
+                  <!-- Dynamically populated -->
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Detailed Product Sales Performance Panel (Filterable by Month) -->
+          <div class="panel" style="margin-bottom: 22px;" id="reportSalesProductsPanel">
+            <div class="panel-title" style="flex-wrap: wrap; gap: 10px;">
+              <div>
+                <i class="fa-solid fa-mug-hot"></i> Rincian Penjualan Per Produk
+                <div style="font-size: 12px; font-weight: 500; color: #8c7365;" id="reportSalesProductsSubtitle">Rincian omset, modal HPP bahan, dan margin laba kotor tiap produk terjual</div>
+              </div>
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;" class="no-print">
+                <select class="form-control" id="reportSalesMonthFilter" style="width: 170px; padding: 8px 12px; font-size: 13px; font-weight: 700;" onchange="onSalesMonthFilterChange()">
+                  <option value="ALL">Semua Bulan</option>
+                </select>
+                <div class="search-box">
+                  <i class="fa-solid fa-search"></i>
+                  <input type="text" id="reportProductSearch" placeholder="Cari produk..." oninput="filterReportProducts()">
+                </div>
+                <select class="form-control" id="reportCategoryFilter" style="width: 160px; padding: 8px 12px; font-size: 13px;" onchange="filterReportProducts()">
+                  <option value="Semua">Semua Kategori</option>
+                </select>
               </div>
             </div>
 
-            <!-- Payment Methods Box -->
-            <div class="panel" style="margin-bottom: 0;">
-              <div class="panel-title">
-                <span><i class="fa-solid fa-credit-card"></i> Metode Pembayaran</span>
-              </div>
-              <div style="display: flex; flex-direction: column; gap: 10px;">
-                <div class="payment-summary-box">
-                  <div style="display: flex; align-items: center; gap: 10px;">
-                    <i class="fa-solid fa-qrcode" style="font-size: 20px; color: var(--coffee);"></i>
-                    <div>
-                      <div style="font-weight: 700; font-size: 13px;">QRIS Dinamis</div>
-                      <div style="font-size: 11px; color: #8c7365;" id="rep-qris-count">0 transaksi</div>
-                    </div>
-                  </div>
-                  <div style="text-align: right;">
-                    <div style="font-weight: 800; font-size: 14px; color: var(--coffee);" id="rep-qris-sales">Rp0</div>
-                    <div style="font-size: 11px; color: var(--gold); font-weight: 700;" id="rep-qris-pct">0%</div>
-                  </div>
-                </div>
+            <div style="overflow-x: auto;">
+              <table class="data-table" id="reportProductsTable">
+                <thead>
+                  <tr>
+                    <th style="width: 40px; text-align: center;">No</th>
+                    <th>Nama Produk</th>
+                    <th>Kategori</th>
+                    <th style="text-align: center;">Qty</th>
+                    <th style="text-align: right;">HPP/Unit</th>
+                    <th style="text-align: right;">Total Omset</th>
+                    <th style="text-align: right;">Total HPP</th>
+                    <th style="text-align: right;">Laba Kotor</th>
+                    <th style="text-align: right;">Margin %</th>
+                  </tr>
+                </thead>
+                <tbody id="reportProductsTableBody">
+                  <!-- Dynamically populated -->
+                </tbody>
+                <tfoot id="reportProductsTableFoot" style="font-weight: 800; background: #f6ebd9;">
+                  <!-- Dynamically populated totals -->
+                </tfoot>
+              </table>
+            </div>
+          </div>
 
-                <div class="payment-summary-box">
-                  <div style="display: flex; align-items: center; gap: 10px;">
-                    <i class="fa-solid fa-money-bill-wave" style="font-size: 20px; color: var(--success);"></i>
-                    <div>
-                      <div style="font-weight: 700; font-size: 13px;">Tunai (Cash)</div>
-                      <div style="font-size: 11px; color: #8c7365;" id="rep-cash-count">0 transaksi</div>
-                    </div>
-                  </div>
-                  <div style="text-align: right;">
-                    <div style="font-weight: 800; font-size: 14px; color: var(--coffee);" id="rep-cash-sales">Rp0</div>
-                    <div style="font-size: 11px; color: var(--success); font-weight: 700;" id="rep-cash-pct">0%</div>
-                  </div>
-                </div>
+          <!-- Detailed Sales Invoices Table (Filterable by Month) -->
+          <div class="panel" id="reportSalesOrdersPanel">
+            <div class="panel-title" style="flex-wrap: wrap; gap: 10px;">
+              <div>
+                <i class="fa-solid fa-file-invoice"></i> Daftar Transaksi Penjualan
+                <div style="font-size: 12px; font-weight: 500; color: #8c7365;" id="reportSalesOrdersSubtitle">Rincian invoice penjualan pada bulan terpilih</div>
               </div>
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;" class="no-print">
+                <div class="search-box">
+                  <i class="fa-solid fa-search"></i>
+                  <input type="text" id="reportSalesOrderSearch" placeholder="Cari invoice / pembeli..." oninput="renderReportSalesOrdersTable()">
+                </div>
+                <select class="form-control" id="reportSalesPaymentFilter" style="width: 145px; padding: 8px 12px; font-size: 13px;" onchange="renderReportSalesOrdersTable()">
+                  <option value="ALL">Semua Metode</option>
+                  <option value="QRIS">QRIS</option>
+                  <option value="Tunai">Tunai</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="overflow-x: auto;">
+              <table class="data-table" id="reportSalesOrdersTable">
+                <thead>
+                  <tr>
+                    <th style="width: 40px; text-align: center;">No</th>
+                    <th>Tanggal</th>
+                    <th>Invoice</th>
+                    <th>Pembeli & Item</th>
+                    <th style="text-align: center;">Metode</th>
+                    <th style="text-align: center;">Status</th>
+                    <th style="text-align: right;">Nominal</th>
+                  </tr>
+                </thead>
+                <tbody id="reportSalesOrdersBody">
+                  <!-- Dynamically populated -->
+                </tbody>
+                <tfoot id="reportSalesOrdersFoot" style="font-weight: 800; background: #f6ebd9;">
+                  <!-- Dynamically populated -->
+                </tfoot>
+              </table>
             </div>
           </div>
         </div>
 
-        <!-- PANEL: CASH & BANK LEDGER REPORT (ARUS KAS & SISA UANG KAS) -->
-        <div class="panel" style="margin-top: 24px;" id="reportCashLedgerPanel">
-          <div class="panel-title" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-            <div>
-              <i class="fa-solid fa-vault"></i> Laporan Arus Kas & Sisa Saldo Uang Kas
-              <div style="font-size: 12px; font-weight: 500; color: #8c7365;">
-                Pemasukan kas riil, pengeluaran kas riil pada periode ini, dan posisi uang kas yang wajib tersedia saat ini
-              </div>
+        <!-- ========================================================= -->
+        <!-- SUB-TAB 3: LAPORAN PENGELUARAN (BREAKDOWN PER BULAN)      -->
+        <!-- ========================================================= -->
+        <div class="report-subtab-panel" id="reportSubtab-expenses">
+          <!-- Expenses KPI Summary -->
+          <div class="overview-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom: 20px;">
+            <div class="stat-card" style="border-left: 4px solid var(--danger);">
+              <span class="card-lbl">Total Pengeluaran</span>
+              <span class="card-val" id="rep-exp-tab-total" style="color: var(--danger);">Rp0</span>
+              <div class="card-footer" id="rep-exp-tab-months"><i class="fa-solid fa-calendar"></i> 0 bulan tercatat</div>
             </div>
-            <div id="rep-cashflow-net-badge"></div>
+            <div class="stat-card" style="border-left: 4px solid var(--gold);">
+              <span class="card-lbl">Rata-Rata / Bulan</span>
+              <span class="card-val" id="rep-exp-tab-avg" style="color: var(--coffee);">Rp0</span>
+              <div class="card-footer" id="rep-exp-tab-count"><i class="fa-solid fa-list-check"></i> 0 catatan pengeluaran</div>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid #2563eb;">
+              <span class="card-lbl">Dari Kas Tunai (Laci)</span>
+              <span class="card-val" id="rep-exp-tab-cash" style="color: #1d4ed8;">Rp0</span>
+              <div class="card-footer" id="rep-exp-tab-cash-pct"><i class="fa-solid fa-cash-register"></i> 0% dari total</div>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid #059669;">
+              <span class="card-lbl">Dari Transfer Bank</span>
+              <span class="card-val" id="rep-exp-tab-bank" style="color: #047857;">Rp0</span>
+              <div class="card-footer" id="rep-exp-tab-bank-pct"><i class="fa-solid fa-building-columns"></i> 0% dari total</div>
+            </div>
           </div>
 
-          <!-- Section A: Posisi Sisa Saldo Uang Kas (Real-Time Balances) -->
-          <div style="margin-bottom: 20px;">
-            <div style="font-size: 12px; font-weight: 700; color: var(--coffee); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px;">
-              <i class="fa-solid fa-wallet"></i> 1. Posisi Sisa Uang Kas Saat Ini (Sisa Saldo Kas Toko)
+          <!-- Monthly Expenses Chart -->
+          <div class="panel" style="margin-bottom: 22px;">
+            <div class="panel-title" style="flex-wrap: wrap; gap: 10px;">
+              <div>
+                <i class="fa-solid fa-chart-column"></i> Grafik Pengeluaran Per Bulan (Kas Laci vs Transfer Bank)
+                <div style="font-size: 12px; font-weight: 500; color: #8c7365;">Tren total beban operasional kafe tiap bulan berdasarkan sumber dana</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline no-print" onclick="downloadExpensesReportCSV()" title="Export Laporan Pengeluaran Per Bulan ke CSV">
+                <i class="fa-solid fa-file-csv"></i> Export CSV Pengeluaran
+              </button>
             </div>
-            <div class="cash-grid" style="margin-bottom: 0;">
-              <div class="cash-balance-card cash-card-drawer">
-                <div class="cash-icon-box"><i class="fa-solid fa-cash-register"></i></div>
-                <div class="cash-info">
-                  <div class="cash-lbl">Sisa Kas Fisik (Laci Kasir)</div>
-                  <div class="cash-val val-cash-drawer" id="rep-cash-drawer-balance">Rp0</div>
-                  <div class="cash-sub"><i class="fa-solid fa-money-bill-wave"></i> Uang fisik wajib ada di laci</div>
+            <div class="chart-container" style="height: 270px;">
+              <canvas id="reportMonthlyExpensesChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Monthly Expenses Breakdown Table -->
+          <div class="panel" style="margin-bottom: 22px;">
+            <div class="panel-title" style="flex-wrap: wrap; gap: 10px;">
+              <div>
+                <i class="fa-solid fa-calendar-check"></i> Breakdown Laporan Pengeluaran Per Bulan
+                <div style="font-size: 12px; font-weight: 500; color: #8c7365;">Klik salah satu bulan untuk melihat rincian kategori & daftar item pengeluaran bulan tersebut</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline no-print" id="btnExpensesShowAllMonths" onclick="selectExpenseMonthFilter('ALL')" style="display: none; font-size: 12px;">
+                <i class="fa-solid fa-rotate-left"></i> Tampilkan Semua Bulan
+              </button>
+            </div>
+            <div style="overflow-x: auto;">
+              <table class="data-table" id="reportMonthlyExpensesTable">
+                <thead>
+                  <tr>
+                    <th>Bulan</th>
+                    <th style="text-align: center;">Catatan</th>
+                    <th style="text-align: right;">Kas Laci (Tunai)</th>
+                    <th style="text-align: right;">Transfer Bank</th>
+                    <th>Kategori Dominan</th>
+                    <th style="text-align: right;">Total Pengeluaran</th>
+                    <th style="text-align: right;">Porsi %</th>
+                    <th style="text-align: right;" class="no-print">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="reportMonthlyExpensesBody">
+                  <!-- Dynamically populated -->
+                </tbody>
+                <tfoot id="reportMonthlyExpensesFoot" style="font-weight: 800; background: #f6ebd9;">
+                  <!-- Dynamically populated -->
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Operating Expenses Breakdown Per Category (Filterable by Month) -->
+          <div class="panel" style="margin-bottom: 22px;" id="reportExpensesCatPanel">
+            <div class="panel-title" style="flex-wrap: wrap; gap: 10px;">
+              <div>
+                <i class="fa-solid fa-list-check"></i> Rincian Pengeluaran Per Kategori
+                <div style="font-size: 12px; font-weight: 500; color: #8c7365;" id="reportExpensesCatSubtitle">Distribusi pengeluaran biaya toko per kategori pada bulan terpilih</div>
+              </div>
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;" class="no-print">
+                <select class="form-control" id="reportExpenseMonthFilter" style="width: 170px; padding: 8px 12px; font-size: 13px; font-weight: 700;" onchange="onExpenseMonthFilterChange()">
+                  <option value="ALL">Semua Bulan</option>
+                </select>
+              </div>
+            </div>
+            <div style="overflow-x: auto;">
+              <table class="data-table" id="reportExpensesBreakdownTable">
+                <thead>
+                  <tr>
+                    <th style="width: 40px; text-align: center;">No</th>
+                    <th>Kategori Beban</th>
+                    <th style="text-align: center;">Jumlah Transaksi</th>
+                    <th style="text-align: right;">Total Pengeluaran (Rp)</th>
+                    <th style="text-align: right;">Porsi dari Total Beban</th>
+                  </tr>
+                </thead>
+                <tbody id="reportExpensesBreakdownBody">
+                  <!-- Dynamically populated -->
+                </tbody>
+                <tfoot id="reportExpensesBreakdownFoot" style="font-weight: 800; background: #f6ebd9;">
+                  <!-- Dynamically populated -->
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Detailed Expense Items Table (Filterable by Month & Category) -->
+          <div class="panel" id="reportExpenseItemsPanel">
+            <div class="panel-title" style="flex-wrap: wrap; gap: 10px;">
+              <div>
+                <i class="fa-solid fa-file-lines"></i> Daftar Rincian Item Pengeluaran
+                <div style="font-size: 12px; font-weight: 500; color: #8c7365;" id="reportExpenseItemsSubtitle">Seluruh catatan pengeluaran operasional pada bulan terpilih</div>
+              </div>
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;" class="no-print">
+                <div class="search-box">
+                  <i class="fa-solid fa-search"></i>
+                  <input type="text" id="reportExpenseSearch" placeholder="Cari keterangan beban..." oninput="renderReportExpenseItemsTable()">
                 </div>
-              </div>
-              <div class="cash-balance-card cash-card-bank">
-                <div class="cash-icon-box"><i class="fa-solid fa-building-columns"></i></div>
-                <div class="cash-info">
-                  <div class="cash-lbl">Sisa Kas Bank & QRIS</div>
-                  <div class="cash-val val-cash-bank" id="rep-cash-bank-balance">Rp0</div>
-                  <div class="cash-sub"><i class="fa-solid fa-qrcode"></i> Saldo rekening bank & settlement QRIS</div>
-                </div>
-              </div>
-              <div class="cash-balance-card cash-card-total">
-                <div class="cash-icon-box"><i class="fa-solid fa-vault"></i></div>
-                <div class="cash-info">
-                  <div class="cash-lbl">Total Uang Kas Tersedia</div>
-                  <div class="cash-val val-cash-total" id="rep-cash-total-balance">Rp0</div>
-                  <div class="cash-sub"><i class="fa-solid fa-coins"></i> Total dana likuid (Laci + Bank)</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Section B: Aliran Kas Masuk & Keluar Periode Ini (Cash Flow Statement) -->
-          <div style="margin-top: 20px;">
-            <div style="font-size: 12px; font-weight: 700; color: var(--coffee); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px;">
-              <i class="fa-solid fa-money-bill-transfer"></i> 2. Rincian Pemasukan & Pengeluaran Kas Periode Terpilih
-            </div>
-
-            <!-- 3 Summary Flow Cards -->
-            <div class="overview-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 16px;">
-              <div class="stat-card" style="border-left: 4px solid var(--success);">
-                <span class="card-lbl">Total Uang Masuk</span>
-                <span class="card-val" id="rep-cashflow-total-in" style="color: var(--success);">Rp0</span>
-                <div class="card-footer"><i class="fa-solid fa-arrow-down-long"></i> Penjualan Tunai + QRIS + Modal Pinjam</div>
-              </div>
-              <div class="stat-card" style="border-left: 4px solid var(--danger);">
-                <span class="card-lbl">Total Uang Keluar</span>
-                <span class="card-val" id="rep-cashflow-total-out" style="color: var(--danger);">Rp0</span>
-                <div class="card-footer"><i class="fa-solid fa-arrow-up-long"></i> Beban Toko + Cicilan Pokok Hutang</div>
-              </div>
-              <div class="stat-card" style="border-left: 4px solid var(--gold);">
-                <span class="card-lbl">Arus Kas Bersih (Net)</span>
-                <span class="card-val" id="rep-cashflow-period-net">Rp0</span>
-                <div class="card-footer"><i class="fa-solid fa-scale-balanced"></i> Selisih Kas Masuk − Kas Keluar</div>
+                <select class="form-control" id="reportExpenseCatFilter" style="width: 175px; padding: 8px 12px; font-size: 13px;" onchange="renderReportExpenseItemsTable()">
+                  <option value="Semua">Semua Kategori</option>
+                </select>
               </div>
             </div>
 
-            <!-- Two-column Detailed Breakdown Table: Kas Laci vs Kas Bank -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px;">
-              <!-- Left Column: Akun Kas Tunai (Laci Kasir) -->
-              <div style="background: var(--light); border: 1px solid var(--border); border-radius: 16px; padding: 16px 20px;">
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
-                  <span style="font-weight: 700; font-size: 13px; color: #1d4ed8;">
-                    <i class="fa-solid fa-cash-register"></i> Arus Kas Tunai (Laci Toko)
-                  </span>
-                  <span style="font-size: 11px; font-weight: 700;" id="rep-flow-drawer-net">Rp0</span>
-                </div>
-                <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12px;">
-                  <div style="display: flex; justify-content: space-between;">
-                    <span style="color:#5c3523;"><i class="fa-solid fa-plus" style="color:var(--success);"></i> Penjualan Tunai Kasir:</span>
-                    <b id="rep-flow-cash-in" style="color:var(--coffee);">Rp0</b>
-                  </div>
-                  <div style="display: flex; justify-content: space-between;">
-                    <span style="color:#5c3523;"><i class="fa-solid fa-plus" style="color:var(--success);"></i> Modal Masuk ke Laci:</span>
-                    <b id="rep-flow-cash-loan" style="color:var(--coffee);">Rp0</b>
-                  </div>
-                  <div style="display: flex; justify-content: space-between;">
-                    <span style="color:#5c3523;"><i class="fa-solid fa-minus" style="color:var(--danger);"></i> Beban Dibayar Tunai (Laci):</span>
-                    <b id="rep-flow-cash-exp" style="color:var(--danger);">Rp0</b>
-                  </div>
-                  <div style="display: flex; justify-content: space-between;">
-                    <span style="color:#5c3523;"><i class="fa-solid fa-minus" style="color:var(--danger);"></i> Cicilan Hutang Tunai:</span>
-                    <b id="rep-flow-cash-debt" style="color:var(--danger);">Rp0</b>
-                  </div>
-                  <div style="display: flex; justify-content: space-between;">
-                    <span style="color:#5c3523;"><i class="fa-solid fa-arrow-right-arrow-left" style="color:#b45309;"></i> Setoran Laci ke Bank:</span>
-                    <b id="rep-flow-cash-tobank" style="color:#b45309;">Rp0</b>
-                  </div>
-                  <div style="display: flex; justify-content: space-between;" id="rep-flow-drawer-adj-row">
-                    <span style="color:#5c3523;"><i class="fa-solid fa-sliders" style="color:#2563eb;"></i> Penyesuaian Saldo Kas Laci:</span>
-                    <b id="rep-flow-drawer-adj" style="color:#2563eb;">Rp0</b>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Right Column: Akun Kas Bank & QRIS (Rekening Usaha) -->
-              <div style="background: var(--light); border: 1px solid var(--border); border-radius: 16px; padding: 16px 20px;">
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
-                  <span style="font-weight: 700; font-size: 13px; color: #047857;">
-                    <i class="fa-solid fa-building-columns"></i> Arus Kas Bank & QRIS
-                  </span>
-                  <span style="font-size: 11px; font-weight: 700;" id="rep-flow-bank-net">Rp0</span>
-                </div>
-                <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12px;">
-                  <div style="display: flex; justify-content: space-between;">
-                    <span style="color:#5c3523;"><i class="fa-solid fa-plus" style="color:var(--success);"></i> Penjualan QRIS (Masuk Rekening):</span>
-                    <b id="rep-flow-qris-in" style="color:var(--coffee);">Rp0</b>
-                  </div>
-                  <div style="display: flex; justify-content: space-between;">
-                    <span style="color:#5c3523;"><i class="fa-solid fa-plus" style="color:var(--success);"></i> Modal Pinjaman Masuk ke Bank:</span>
-                    <b id="rep-flow-bank-loan" style="color:var(--coffee);">Rp0</b>
-                  </div>
-                  <div style="display: flex; justify-content: space-between;">
-                    <span style="color:#5c3523;"><i class="fa-solid fa-minus" style="color:var(--danger);"></i> Beban Operasional Transfer Bank:</span>
-                    <b id="rep-flow-bank-exp" style="color:var(--danger);">Rp0</b>
-                  </div>
-                  <div style="display: flex; justify-content: space-between;">
-                    <span style="color:#5c3523;"><i class="fa-solid fa-minus" style="color:var(--danger);"></i> Cicilan Hutang via Transfer Bank:</span>
-                    <b id="rep-flow-bank-debt" style="color:var(--danger);">Rp0</b>
-                  </div>
-                  <div style="display: flex; justify-content: space-between;" id="rep-flow-bank-adj-row">
-                    <span style="color:#5c3523;"><i class="fa-solid fa-sliders" style="color:#059669;"></i> Penyesuaian Saldo Bank:</span>
-                    <b id="rep-flow-bank-adj" style="color:#059669;">Rp0</b>
-                  </div>
-                  <div style="font-size: 11px; color: #8c7365; margin-top: 4px;">
-                    *QRIS di-settle otomatis ke rekening bank terdaftar merchant SpeedCash.
-                  </div>
-                </div>
-              </div>
+            <div style="overflow-x: auto;">
+              <table class="data-table" id="reportExpenseItemsTable">
+                <thead>
+                  <tr>
+                    <th style="width: 40px; text-align: center;">No</th>
+                    <th>Tanggal</th>
+                    <th>Kategori</th>
+                    <th>Keterangan / Item</th>
+                    <th style="text-align: center;">Sumber Dana</th>
+                    <th style="text-align: right;">Nominal (Rp)</th>
+                  </tr>
+                </thead>
+                <tbody id="reportExpenseItemsBody">
+                  <!-- Dynamically populated -->
+                </tbody>
+                <tfoot id="reportExpenseItemsFoot" style="font-weight: 800; background: #f6ebd9;">
+                  <!-- Dynamically populated -->
+                </tfoot>
+              </table>
             </div>
-
-          </div>
-        </div>
-
-        <!-- Detailed Product Sales Performance Panel -->
-        <div class="panel" style="margin-top: 24px;">
-          <div class="panel-title" style="flex-wrap: wrap; gap: 10px;">
-            <div>
-              <i class="fa-solid fa-mug-hot"></i> Laporan Penjualan Per Produk
-              <div style="font-size: 12px; font-weight: 500; color: #8c7365;">Rincian omset, modal HPP bahan, dan margin laba kotor tiap produk terjual</div>
-            </div>
-            <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;" class="no-print">
-              <div class="search-box">
-                <i class="fa-solid fa-search"></i>
-                <input type="text" id="reportProductSearch" placeholder="Cari produk di laporan..." oninput="filterReportProducts()">
-              </div>
-              <select class="form-control" id="reportCategoryFilter" style="width: 170px; padding: 8px 12px; font-size: 13px;" onchange="filterReportProducts()">
-                <option value="Semua">Semua Kategori</option>
-              </select>
-            </div>
-          </div>
-
-          <div style="overflow-x: auto;">
-            <table class="data-table" id="reportProductsTable">
-              <thead>
-                <tr>
-                  <th style="width: 40px; text-align: center;">No</th>
-                  <th>Nama Produk</th>
-                  <th>Kategori</th>
-                  <th style="text-align: center;">Qty</th>
-                  <th style="text-align: right;">HPP/Unit</th>
-                  <th style="text-align: right;">Total Omset</th>
-                  <th style="text-align: right;">Total HPP</th>
-                  <th style="text-align: right;">Laba Kotor</th>
-                  <th style="text-align: right;">Margin %</th>
-                </tr>
-              </thead>
-              <tbody id="reportProductsTableBody">
-                <!-- Dynamically populated -->
-              </tbody>
-              <tfoot id="reportProductsTableFoot" style="font-weight: 800; background: #f6ebd9;">
-                <!-- Dynamically populated totals -->
-              </tfoot>
-            </table>
-          </div>
-        </div>
-
-        <!-- Operating Expenses Breakdown Panel -->
-        <div class="panel" style="margin-top: 24px;">
-          <div class="panel-title">
-            <div>
-              <i class="fa-solid fa-list-check"></i> Rincian Pengeluaran Beban Operasional Per Kategori
-              <div style="font-size: 12px; font-weight: 500; color: #8c7365;">Distribusi pengeluaran biaya toko pada periode terpilih</div>
-            </div>
-          </div>
-          <div style="overflow-x: auto;">
-            <table class="data-table" id="reportExpensesBreakdownTable">
-              <thead>
-                <tr>
-                  <th style="width: 40px; text-align: center;">No</th>
-                  <th>Kategori Beban</th>
-                  <th style="text-align: center;">Jumlah Transaksi</th>
-                  <th style="text-align: right;">Total Pengeluaran (Rp)</th>
-                  <th style="text-align: right;">Porsi dari Total Beban</th>
-                </tr>
-              </thead>
-              <tbody id="reportExpensesBreakdownBody">
-                <!-- Dynamically populated -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- NEW PANEL: LIABILITIES & DEBT REPAYMENTS REPORT -->
-        <div class="panel" style="margin-top: 24px;">
-          <div class="panel-title">
-            <div>
-              <i class="fa-solid fa-scale-balanced"></i> Laporan Posisi Hutang & Cicilan Modal Usaha
-              <div style="font-size: 12px; font-weight: 500; color: #8c7365;">Posisi liabilitas modal, cicilan terbayar pada periode ini, dan analisis arus kas bersih</div>
-            </div>
-          </div>
-
-          <!-- Debt Summary KPI Cards -->
-          <div class="stats-grid" style="margin-bottom: 20px;">
-            <div class="stat-card" style="padding: 14px 16px;">
-              <span class="card-lbl">Total Plafon Pinjaman</span>
-              <span class="card-val" id="rep-total-debt" style="font-size: 20px; color: var(--coffee);">Rp0</span>
-              <div class="card-footer"><i class="fa-solid fa-file-invoice-dollar"></i> Modal awal dari hutang</div>
-            </div>
-            <div class="stat-card" style="padding: 14px 16px;">
-              <span class="card-lbl">Total Sudah Dicicil</span>
-              <span class="card-val" id="rep-total-debt-paid" style="font-size: 20px; color: var(--success);">Rp0</span>
-              <div class="card-footer"><i class="fa-solid fa-circle-check"></i> Akumulasi semua setoran</div>
-            </div>
-            <div class="stat-card" style="padding: 14px 16px;">
-              <span class="card-lbl">Sisa Hutang Berjalan</span>
-              <span class="card-val" id="rep-total-debt-remaining" style="font-size: 20px; color: var(--danger);">Rp0</span>
-              <div class="card-footer"><i class="fa-solid fa-hourglass-half"></i> Sisa kewajiban aktif</div>
-            </div>
-            <div class="stat-card" style="padding: 14px 16px;">
-              <span class="card-lbl">Cicilan di Periode Ini</span>
-              <span class="card-val" id="rep-period-debt-paid" style="font-size: 20px; color: var(--gold);">Rp0</span>
-              <div class="card-footer"><i class="fa-solid fa-calendar-check"></i> Setoran selama periode laporan</div>
-            </div>
-          </div>
-
-          <!-- Cash Flow Insight Box -->
-          <div style="background: linear-gradient(135deg, #fffaf1, #f6ebd9); border: 1px solid #d9b98c; border-radius: 14px; padding: 16px 20px; margin-bottom: 22px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 8px;">
-              <span style="font-weight: 800; font-size: 14px; color: var(--coffee);">
-                <i class="fa-solid fa-money-bill-transfer"></i> Analisis Arus Kas Bersih (Free Cashflow)
-              </span>
-              <div id="rep-cf-status-badge"></div>
-            </div>
-            <div style="display: flex; flex-wrap: wrap; gap: 20px; font-size: 13px; color: #5c3523;">
-              <div>Laba Bersih Toko: <b id="rep-cf-net-profit" style="color:var(--coffee);">Rp0</b></div>
-              <div>− Cicilan Hutang Periode Ini: <b id="rep-cf-debt-paid" style="color:var(--danger);">Rp0</b></div>
-              <div>= <b>Arus Kas Bersih Tersisa:</b> <b id="rep-cf-free-cashflow" style="font-size: 15px;">Rp0</b></div>
-            </div>
-            <div style="font-size: 11px; color: #8c7365; margin-top: 6px;">
-              *Catatan: Pokok cicilan hutang mengurangi kas tersedia namun bukan merupakan beban operasional (tidak mengurangi laba kotor/bersih kafe).
-            </div>
-          </div>
-
-          <!-- Table 1: Master Pinjaman Status -->
-          <h4 style="font-size: 14px; color: var(--coffee); margin-bottom: 8px;">
-            <i class="fa-solid fa-building-columns"></i> Status Seluruh Pinjaman Modal
-          </h4>
-          <div style="overflow-x: auto; margin-bottom: 24px;">
-            <table class="data-table" id="reportDebtsTable">
-              <thead>
-                <tr>
-                  <th>Kreditur / Sumber Pinjaman</th>
-                  <th>Tgl Mulai</th>
-                  <th style="text-align: right;">Total Pokok</th>
-                  <th style="text-align: right;">Sudah Dicicil</th>
-                  <th style="text-align: right;">Sisa Hutang</th>
-                  <th style="text-align: center;">Pelunasan</th>
-                  <th style="text-align: center;">Status</th>
-                </tr>
-              </thead>
-              <tbody id="reportDebtsTableBody">
-                <!-- Dynamically populated -->
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Table 2: Rincian Cicilan di Periode Laporan -->
-          <h4 style="font-size: 14px; color: var(--coffee); margin-bottom: 8px;">
-            <i class="fa-solid fa-clock-rotate-left"></i> Rincian Pembayaran Cicilan Pada Periode Ini
-          </h4>
-          <div style="overflow-x: auto;">
-            <table class="data-table" id="reportPeriodPaymentsTable">
-              <thead>
-                <tr>
-                  <th style="width: 40px; text-align: center;">No</th>
-                  <th>Tanggal Bayar</th>
-                  <th>No Bukti Cicilan</th>
-                  <th>Kreditur / Pinjaman</th>
-                  <th style="text-align: right;">Nominal Dicicil</th>
-                  <th>Metode & Catatan</th>
-                </tr>
-              </thead>
-              <tbody id="reportPeriodPaymentsBody">
-                <!-- Dynamically populated -->
-              </tbody>
-            </table>
           </div>
         </div>
       </section>
@@ -2175,16 +2497,23 @@
 
           <div class="qrbox" id="adminInvoiceQrBox"
             style="text-align: center; margin-top: 15px; border:1px solid var(--border); border-radius:18px; padding:16px; background:#fff;">
+            <div class="qris-title" style="font-weight:800; font-size:16px; color:var(--coffee);">DJACO KAFE</div>
+            <div class="muted" style="font-size: 11px; color: #795d48; margin-top:2px;">NMID: ID1026526313303<br>Total
             <div class="qris-title" style="font-weight:800; font-size:16px; color:var(--coffee);">DJACO COFFEE</div>
             <div class="muted" style="font-size: 11px; color: #795d48; margin-top:2px;">NMID: ID1026536610425<br>Total
               Pembayaran: <b id="adminQrisAmount">Rp0</b></div>
             <img id="adminQrisImg" alt="QRIS dinamis DjaCo"
+              style="width: 220px; max-width: 100%; border-radius: 12px; margin-top: 10px;" />
               style="width: 240px; max-width: 100%; border-radius: 0; margin-top: 10px; image-rendering: pixelated; background: #fff;" />
           </div>
         </div>
 
         <div class="no-print"
           style="display: flex; flex-direction: column; gap: 10px; margin-top: 20px; border-top: 1px solid var(--border); padding-top: 15px;">
+          <button class="btn btn-primary" onclick="window.print()"><i class="fa-solid fa-print"></i> Cetak Struk
+            (58mm)</button>
+          <button class="btn btn-outline" id="adminDownloadQrisBtn" onclick="downloadAdminQris()"><i
+              class="fa-solid fa-download"></i> Download QRIS</button>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
             <button type="button" class="btn btn-primary" onclick="printAdminReceipt()"><i class="fa-solid fa-print"></i> Cetak Struk</button>
             <button type="button" class="btn btn-outline" id="adminDownloadReceiptBtn" onclick="downloadAdminReceiptImage()" style="border-color: var(--coffee); color: var(--coffee); font-weight: 700;"><i class="fa-solid fa-file-arrow-down"></i> Download Struk</button>
@@ -2193,6 +2522,7 @@
               class="fa-solid fa-qrcode"></i> Download QRIS (PNG)</button>
           <a class="btn btn-success" id="adminWaLink" target="_blank" style="text-decoration: none;"><i
               class="fa-brands fa-whatsapp"></i> Kirim Struk via WhatsApp</a>
+          <button class="btn btn-outline" id="adminDeleteOrderBtn" onclick="deleteCurrentModalOrder()" style="border-color:var(--danger); color:var(--danger); background:#fff5f5; margin-top: 6px;"><i
           <button type="button" class="btn btn-outline" id="adminDeleteOrderBtn" onclick="deleteCurrentModalOrder()" style="border-color:var(--danger); color:var(--danger); background:#fff5f5; margin-top: 6px;"><i
               class="fa-solid fa-trash"></i> Hapus Transaksi Ini</button>
         </div>
@@ -2308,6 +2638,17 @@
   </div>
 
   <!-- Modular Scripts with Cache-Busting Version -->
+  <script src="/admin/js/config.js?v=6.3.3"></script>
+  <script src="/admin/js/api.js?v=6.3.3"></script>
+  <script src="/admin/js/dashboard.js?v=6.3.3"></script>
+  <script src="/admin/js/pos.js?v=6.3.3"></script>
+  <script src="/admin/js/orders.js?v=6.3.3"></script>
+  <script src="/admin/js/products.js?v=6.3.6"></script>
+  <script src="/admin/js/ingredients.js?v=6.3.4"></script>
+  <script src="/admin/js/expenses.js?v=6.3.3"></script>
+  <script src="/admin/js/debts.js?v=6.3.3"></script>
+  <script src="/admin/js/reports.js?v=6.3.3"></script>
+  <script src="/admin/js/app.js?v=6.3.3"></script>
   <script src="/assets/js/qrcode-gen.js?v=6.3.7"></script>
   <script src="/admin/js/config.js?v=6.3.7"></script>
   <script src="/admin/js/api.js?v=6.3.7"></script>
@@ -2318,7 +2659,7 @@
   <script src="/admin/js/ingredients.js?v=6.3.7"></script>
   <script src="/admin/js/expenses.js?v=6.3.7"></script>
   <script src="/admin/js/debts.js?v=6.3.7"></script>
-  <script src="/admin/js/reports.js?v=6.3.7"></script>
+  <script src="/admin/js/reports.js?v=6.4.0"></script>
   <script src="/admin/js/app.js?v=6.3.7"></script>
 </body>
 

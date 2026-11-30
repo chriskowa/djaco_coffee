@@ -107,6 +107,7 @@
       }
 
       body:not(.printing-report) .qrbox img {
+        width: 38mm !important;
         width: 42mm !important;
         border-radius: 0 !important;
       }
@@ -132,6 +133,7 @@
       body.printing-report #section-expenses,
       body.printing-report #section-settings,
       body.printing-report .report-action-buttons,
+      body.printing-report .report-subtabs,
       body.printing-report .search-box {
         display: none !important;
       }
