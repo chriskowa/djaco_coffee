@@ -1,4 +1,3 @@
-const CACHE_NAME = 'djaco-pwa-v1';
 const CACHE_NAME = 'djaco-pwa-v2';
 const APP_SHELL = [
   '/',
