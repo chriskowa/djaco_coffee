@@ -2825,7 +2825,7 @@ switch ($action) {
             ) oi_agg ON o.id = oi_agg.order_id
             WHERE o.created_at BETWEEN :start_dt AND :end_dt AND o.status != 'Cancelled'
             GROUP BY LOWER(TRIM(COALESCE(NULLIF(o.customer_name, ''), '-')))
-            ORDER BY orderCount DESC, totalSpent DESC
+            ORDER BY totalQty DESC, totalSpent DESC, orderCount DESC
             LIMIT 100
         ");
         $topCustStmt->execute([':start_dt' => $startDateTime, ':end_dt' => $endDateTime]);
@@ -2863,7 +2863,7 @@ switch ($action) {
             ) oi_agg ON o.id = oi_agg.order_id
             WHERE o.created_at BETWEEN :start_dt AND :end_dt AND o.status != 'Cancelled'
             GROUP BY DATE_FORMAT(o.created_at, '%Y-%m'), LOWER(TRIM(COALESCE(NULLIF(o.customer_name, ''), '-')))
-            ORDER BY ym DESC, orderCount DESC, totalSpent DESC
+            ORDER BY ym DESC, totalQty DESC, totalSpent DESC, orderCount DESC
         ");
         $topCustByMonthStmt->execute([':start_dt' => $startDateTime, ':end_dt' => $endDateTime]);
         $topCustomersByMonth = array_map(function($r) use ($isAnonCustomer) {

@@ -1684,13 +1684,21 @@ function getMonthlySummarySnapshot() {
     rawCustomers = (data.topCustomersByMonth || []).filter(c => c.month === ym);
   }
 
+  const expenseItems = isAll
+    ? [...(data.expenseRecords || [])]
+    : (data.expenseRecords || []).filter(r => r.month === ym);
+
   // Sort items by qtySold DESC, then totalSales DESC
   topItems.sort((a, b) => (Number(b.qtySold || 0) - Number(a.qtySold || 0)) || (Number(b.totalSales || 0) - Number(a.totalSales || 0)));
 
-  // Filter anonymous customers unless toggled on (if all customers are anonymous, show note)
+  // Filter anonymous customers unless toggled on; sort by totalQty (jumlah item) DESC, then totalSpent DESC, then orderCount DESC
   const namedCustomers = rawCustomers.filter(c => !c.isAnonymous);
   const topCustomers = includeAnon ? rawCustomers : namedCustomers;
-  topCustomers.sort((a, b) => (Number(b.orderCount || 0) - Number(a.orderCount || 0)) || (Number(b.totalSpent || 0) - Number(a.totalSpent || 0)));
+  topCustomers.sort((a, b) =>
+    (Number(b.totalQty || 0) - Number(a.totalQty || 0)) ||
+    (Number(b.totalSpent || 0) - Number(a.totalSpent || 0)) ||
+    (Number(b.orderCount || 0) - Number(a.orderCount || 0))
+  );
 
   const remaining = salesTotal - expTotal;
   const netProfit = (salesTotal - cogsTotal) - expTotal;
@@ -1702,7 +1710,7 @@ function getMonthlySummarySnapshot() {
   return {
     isAll, ym, label,
     salesTotal, orderCount, qtySold, cashSales, qrisSales, cogsTotal,
-    expTotal, expCount, expCash, expBank, expCategories,
+    expTotal, expCount, expCash, expBank, expCategories, expenseItems,
     remaining, netProfit,
     drawerBalance: Number(cashBal.drawerCashBalance || 0),
     bankBalance: Number(cashBal.bankBalance || 0),
@@ -1780,8 +1788,8 @@ function renderMonthlyExecutiveSummary() {
     }
   }
 
-  // Top Customers Table
-  setTxt('ms-top-cust-sub', `Pelanggan terbanyak pesan pada ${snap.label}`);
+  // Top Customers Table (ordered by totalQty DESC)
+  setTxt('ms-top-cust-sub', `Pelanggan terbanyak pesan pada ${snap.label} (urut jumlah item terbanyak)`);
   const custBody = document.getElementById('msTopCustomersBody');
   if (custBody) {
     if (snap.topCustomers.length === 0) {
@@ -1800,8 +1808,8 @@ function renderMonthlyExecutiveSummary() {
               <div style="font-weight:700; color:var(--coffee);">${esc(displayName)}</div>
               ${c.customerPhone ? `<div style="font-size:11px; color:#059669;"><i class="fa-brands fa-whatsapp"></i> ${esc(c.customerPhone)}</div>` : ''}
             </td>
-            <td style="text-align:center; font-weight:800; color:var(--coffee);">${c.orderCount}x</td>
-            <td style="text-align:center;">${c.totalQty} pcs</td>
+            <td style="text-align:center; font-weight:800; color:var(--coffee);">${c.totalQty} pcs</td>
+            <td style="text-align:center; color:#6d5442;">${c.orderCount}x</td>
             <td style="text-align:right; font-weight:700; color:var(--success);">${rupiah(c.totalSpent)}</td>
           </tr>
         `;
@@ -1843,6 +1851,46 @@ function renderMonthlyExecutiveSummary() {
       `;
     }
   }
+
+  // Detailed Expense Items Table
+  setTxt('ms-exp-items-sub', `Daftar lengkap setiap pengeluaran pada ${snap.label} (${snap.expenseItems.length} catatan)`);
+  const expItemsBody = document.getElementById('msExpItemsBody');
+  const expItemsFoot = document.getElementById('msExpItemsFoot');
+  if (expItemsBody && expItemsFoot) {
+    if (snap.expenseItems.length === 0) {
+      expItemsBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#927568; padding:20px;">Tidak ada rincian pengeluaran pada ${esc(snap.label)}.</td></tr>`;
+      expItemsFoot.innerHTML = '';
+    } else {
+      let sumDetail = 0;
+      expItemsBody.innerHTML = snap.expenseItems.map((r, idx) => {
+        sumDetail += Number(r.amount || 0);
+        const isBank = String(r.paymentSource || '').includes('Bank');
+        return `
+          <tr>
+            <td style="text-align:center; color:#8c7365;">${idx + 1}</td>
+            <td style="white-space:nowrap; font-size:12px;">${esc(formatHumanDate(r.expenseDate))}</td>
+            <td><span class="status-badge" style="background:var(--cream); color:var(--coffee);">${esc(r.category)}</span></td>
+            <td>
+              <div style="font-weight:700; color:var(--coffee);">${esc(r.title)}</div>
+              ${r.notes ? `<div style="font-size:11px; color:#8c7365;">${esc(r.notes)}</div>` : ''}
+            </td>
+            <td style="text-align:center;">
+              <span class="badge" style="background:${isBank ? '#ecfdf5' : '#eff6ff'}; color:${isBank ? '#047857' : '#1d4ed8'}; font-size:10px;">
+                ${esc(r.paymentSource)}
+              </span>
+            </td>
+            <td style="text-align:right; font-weight:700; color:var(--danger);">${rupiah(r.amount)}</td>
+          </tr>
+        `;
+      }).join('');
+      expItemsFoot.innerHTML = `
+        <tr>
+          <td colspan="5" style="text-align:right; padding:11px 14px;">TOTAL RINCIAN PENGELUARAN (${snap.expenseItems.length} catatan):</td>
+          <td style="text-align:right; color:var(--danger); padding:11px 14px;">${rupiah(sumDetail)}</td>
+        </tr>
+      `;
+    }
+  }
 }
 
 function downloadMonthlySummaryCSV() {
@@ -1872,17 +1920,24 @@ function downloadMonthlySummaryCSV() {
   });
   csv += '\n';
 
-  csv += '=== CUSTOMER TERBANYAK PESAN ===\n';
-  csv += 'Ranking;Nama Customer;No WhatsApp;Jumlah Pesanan;Total Item;Total Belanja (Rp)\n';
+  csv += '=== CUSTOMER TERBANYAK PESAN (URUT JUMLAH ITEM) ===\n';
+  csv += 'Ranking;Nama Customer;No WhatsApp;Jumlah Item;Jumlah Pesanan;Total Belanja (Rp)\n';
   snap.topCustomers.forEach((c, idx) => {
-    csv += `${idx + 1};"${(c.customerName || '').replace(/;/g, ',')}";"${c.customerPhone || ''}";${c.orderCount};${c.totalQty};${c.totalSpent}\n`;
+    csv += `${idx + 1};"${(c.customerName || '').replace(/;/g, ',')}";"${c.customerPhone || ''}";${c.totalQty};${c.orderCount};${c.totalSpent}\n`;
   });
   csv += '\n';
 
-  csv += '=== RINCIAN PENGELUARAN PER KATEGORI ===\n';
+  csv += '=== RINGKASAN PENGELUARAN PER KATEGORI ===\n';
   csv += 'Kategori;Frekuensi;Total Pengeluaran (Rp)\n';
   snap.expCategories.forEach(e => {
     csv += `"${(e.category || '').replace(/;/g, ',')}";${e.count};${e.amount}\n`;
+  });
+  csv += '\n';
+
+  csv += '=== RINCIAN DETAIL PENGELUARAN ===\n';
+  csv += 'No;Tanggal;Kategori;Keterangan;Sumber Dana;Nominal (Rp);Catatan\n';
+  snap.expenseItems.forEach((r, idx) => {
+    csv += `${idx + 1};"${r.expenseDate}";"${(r.category || '').replace(/;/g, ',')}";"${(r.title || '').replace(/;/g, ',')}";"${r.paymentSource}";${r.amount};"${(r.notes || '').replace(/;/g, ',')}"\n`;
   });
 
   const safeTag = snap.isAll ? `${reportStartDateVal}_sd_${reportEndDateVal}` : snap.ym;
@@ -1934,8 +1989,8 @@ function buildCleanA4PrintDocument() {
             <tr>
               <td class="c">${idx + 1}</td>
               <td><b>${esc(name)}</b>${c.customerPhone ? `<div class="sub">${esc(c.customerPhone)}</div>` : ''}</td>
-              <td class="c"><b>${c.orderCount}x</b></td>
-              <td class="c">${c.totalQty} pcs</td>
+              <td class="c"><b>${c.totalQty} pcs</b></td>
+              <td class="c">${c.orderCount}x</td>
               <td class="r" style="font-weight:700; color:#2e7d32;">${rupiah(c.totalSpent)}</td>
             </tr>
           `;
@@ -1955,6 +2010,19 @@ function buildCleanA4PrintDocument() {
             </tr>
           `;
         }).join('');
+
+    const expDetailRows = snap.expenseItems.length === 0
+      ? `<tr><td colspan="6" class="empty">Tidak ada rincian pengeluaran tercatat pada periode ini.</td></tr>`
+      : snap.expenseItems.map((r, idx) => `
+          <tr>
+            <td class="c">${idx + 1}</td>
+            <td style="white-space:nowrap;">${esc(formatHumanDate(r.expenseDate))}</td>
+            <td>${esc(r.category)}</td>
+            <td><b>${esc(r.title)}</b>${r.notes ? `<div class="sub">${esc(r.notes)}</div>` : ''}</td>
+            <td class="c">${esc(r.paymentSource)}</td>
+            <td class="r" style="color:#ad3d2b; font-weight:700;">${rupiah(r.amount)}</td>
+          </tr>
+        `).join('');
 
     bodySections = `
       <div class="kpi-grid kpi-3">
@@ -1997,10 +2065,10 @@ function buildCleanA4PrintDocument() {
         </div>
 
         <div class="section-box">
-          <h3>2. Customer Terbanyak Pesan</h3>
+          <h3>2. Customer Terbanyak Pesan (Urut Jumlah Item)</h3>
           <table>
             <thead>
-              <tr><th class="c" style="width:28px;">#</th><th>Customer</th><th class="c">Pesan</th><th class="c">Item</th><th class="r">Total</th></tr>
+              <tr><th class="c" style="width:28px;">#</th><th>Customer</th><th class="c">Item</th><th class="c">Order</th><th class="r">Total</th></tr>
             </thead>
             <tbody>${topCustRows}</tbody>
           </table>
@@ -2008,13 +2076,24 @@ function buildCleanA4PrintDocument() {
       </div>
 
       <div class="section-box">
-        <h3>3. Rincian Pengeluaran Per Kategori</h3>
+        <h3>3. Ringkasan Pengeluaran Per Kategori</h3>
         <table>
           <thead>
             <tr><th class="c" style="width:32px;">No</th><th>Kategori Pengeluaran</th><th class="c">Frekuensi</th><th class="r">Total (Rp)</th><th class="r">Porsi</th></tr>
           </thead>
           <tbody>${expCatRows}</tbody>
           ${snap.expCategories.length > 0 ? `<tfoot><tr><td colspan="2" class="r">TOTAL PENGELUARAN</td><td class="c">${snap.expCount} kali</td><td class="r" style="color:#ad3d2b;">${rupiah(snap.expTotal)}</td><td class="r">100%</td></tr></tfoot>` : ''}
+        </table>
+      </div>
+
+      <div class="section-box">
+        <h3>4. Rincian Detail Pengeluaran (${snap.expenseItems.length} Catatan)</h3>
+        <table>
+          <thead>
+            <tr><th class="c" style="width:28px;">No</th><th>Tanggal</th><th>Kategori</th><th>Keterangan / Item</th><th class="c">Sumber Dana</th><th class="r">Nominal (Rp)</th></tr>
+          </thead>
+          <tbody>${expDetailRows}</tbody>
+          ${snap.expenseItems.length > 0 ? `<tfoot><tr><td colspan="5" class="r">TOTAL RINCIAN PENGELUARAN</td><td class="r" style="color:#ad3d2b;">${rupiah(snap.expTotal)}</td></tr></tfoot>` : ''}
         </table>
       </div>
     `;

@@ -1258,7 +1258,7 @@
               <div class="panel-title" style="flex-wrap: wrap; gap: 8px;">
                 <div>
                   <i class="fa-solid fa-crown" style="color: var(--gold);"></i> Customer Terbanyak Pesan
-                  <div style="font-size: 12px; font-weight: 500; color: #8c7365;" id="ms-top-cust-sub">Pelanggan paling sering memesan & total belanjanya</div>
+                  <div style="font-size: 12px; font-weight: 500; color: #8c7365;" id="ms-top-cust-sub">Diurutkan berdasarkan jumlah item terbanyak dibeli</div>
                 </div>
                 <label class="no-print" style="font-size: 11px; font-weight: 600; color: #6d5442; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;">
                   <input type="checkbox" id="msIncludeAnonCustomers" onchange="renderMonthlyExecutiveSummary()" style="accent-color: var(--coffee);">
@@ -1271,8 +1271,8 @@
                     <tr>
                       <th style="width: 42px; text-align: center;">#</th>
                       <th>Nama Customer</th>
+                      <th style="text-align: center;">Jumlah Item</th>
                       <th style="text-align: center;">Pesanan</th>
-                      <th style="text-align: center;">Item</th>
                       <th style="text-align: right;">Total Belanja</th>
                     </tr>
                   </thead>
@@ -1285,10 +1285,10 @@
           </div>
 
           <!-- Rincian Pengeluaran Bulan Terpilih Per Kategori -->
-          <div class="panel">
+          <div class="panel" style="margin-bottom: 20px;">
             <div class="panel-title">
               <div>
-                <i class="fa-solid fa-list-check"></i> Rincian Pengeluaran Per Kategori
+                <i class="fa-solid fa-list-check"></i> Ringkasan Pengeluaran Per Kategori
                 <div style="font-size: 12px; font-weight: 500; color: #8c7365;" id="ms-exp-cat-sub">Pos biaya operasional pada bulan terpilih</div>
               </div>
             </div>
@@ -1307,6 +1307,36 @@
                   <!-- Dynamically populated -->
                 </tbody>
                 <tfoot id="msExpCatFoot" style="font-weight: 800; background: #f6ebd9;">
+                  <!-- Dynamically populated -->
+                </tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Daftar Rincian Item Pengeluaran Bulan Terpilih -->
+          <div class="panel">
+            <div class="panel-title">
+              <div>
+                <i class="fa-solid fa-file-invoice-dollar"></i> Rincian Detail Pengeluaran
+                <div style="font-size: 12px; font-weight: 500; color: #8c7365;" id="ms-exp-items-sub">Daftar lengkap setiap pengeluaran pada bulan terpilih</div>
+              </div>
+            </div>
+            <div style="overflow-x: auto;">
+              <table class="data-table" id="msExpItemsTable">
+                <thead>
+                  <tr>
+                    <th style="width: 42px; text-align: center;">No</th>
+                    <th>Tanggal</th>
+                    <th>Kategori</th>
+                    <th>Keterangan / Item</th>
+                    <th style="text-align: center;">Sumber Dana</th>
+                    <th style="text-align: right;">Nominal (Rp)</th>
+                  </tr>
+                </thead>
+                <tbody id="msExpItemsBody">
+                  <!-- Dynamically populated -->
+                </tbody>
+                <tfoot id="msExpItemsFoot" style="font-weight: 800; background: #f6ebd9;">
                   <!-- Dynamically populated -->
                 </tfoot>
               </table>
@@ -2796,7 +2826,7 @@
   <script src="/admin/js/ingredients.js?v=6.4.1"></script>
   <script src="/admin/js/expenses.js?v=6.4.1"></script>
   <script src="/admin/js/debts.js?v=6.4.1"></script>
-  <script src="/admin/js/reports.js?v=6.4.2"></script>
+  <script src="/admin/js/reports.js?v=6.4.3"></script>
   <script src="/admin/js/app.js?v=6.4.1"></script>
 </body>
 
