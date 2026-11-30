@@ -1125,35 +1125,35 @@ function filterReportProducts() {
   const query = (searchInput?.value || '').trim().toLowerCase();
   const selectedCat = catFilter?.value || 'Semua';
 
-  const sourceItems = getActiveSalesProductItems();
-  const items = sourceItems.filter(item => {
-    const matchesSearch = !query ||
-      (item.productName || '').toLowerCase().includes(query) ||
-      (item.productId || '').toLowerCase().includes(query);
-    const matchesCat = (selectedCat === 'Semua') || (item.category === selectedCat);
-    return matchesSearch && matchesCat;
-  });
+    const sourceItems = getActiveSalesProductItems();
+    const items = sourceItems.filter(item => {
+      const matchesSearch = !query ||
+        (item.productName || '').toLowerCase().includes(query) ||
+        (item.productId || '').toLowerCase().includes(query);
+      const matchesCat = (selectedCat === 'Semua') || (item.category === selectedCat);
+      return matchesSearch && matchesCat;
+    });
 
-  if (items.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; color: #927568; padding: 24px;">Tidak ada produk yang sesuai dengan filter pencarian.</td></tr>`;
-    tfoot.innerHTML = '';
-    return;
-  }
+    if (items.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; color: #927568; padding: 24px;">Tidak ada produk yang sesuai dengan filter pencarian.</td></tr>`;
+      tfoot.innerHTML = '';
+      return;
+    }
 
-  let totalQty = 0;
-  let totalSales = 0;
-  let totalCogs = 0;
-  let totalGross = 0;
+    let totalQty = 0;
+    let totalSales = 0;
+    let totalCogs = 0;
+    let totalGross = 0;
 
-  tbody.innerHTML = items.map((item, idx) => {
-    totalQty += item.qtySold;
-    totalSales += item.totalSales;
-    totalCogs += item.totalCogs;
-    totalGross += item.grossProfit;
+    tbody.innerHTML = items.map((item, idx) => {
+      totalQty += item.qtySold;
+      totalSales += item.totalSales;
+      totalCogs += item.totalCogs;
+      totalGross += item.grossProfit;
 
-    const marginColor = item.marginPct >= 50 ? 'var(--success)' : (item.marginPct >= 20 ? 'var(--warning)' : 'var(--danger)');
+      const marginColor = item.marginPct >= 50 ? 'var(--success)' : (item.marginPct >= 20 ? 'var(--warning)' : 'var(--danger)');
 
-    return `
+      return `
       <tr>
         <td style="text-align:center; color:#8c7365;">${idx + 1}</td>
         <td>
@@ -1169,11 +1169,11 @@ function filterReportProducts() {
         <td style="text-align:right; font-weight:800; color:${marginColor};">${item.marginPct}%</td>
       </tr>
     `;
-  }).join('');
+    }).join('');
 
-  const overallMargin = totalSales > 0 ? ((totalGross / totalSales) * 100).toFixed(1) : 0;
+    const overallMargin = totalSales > 0 ? ((totalGross / totalSales) * 100).toFixed(1) : 0;
 
-  tfoot.innerHTML = `
+    tfoot.innerHTML = `
     <tr>
       <td colspan="3" style="text-align:right; padding: 12px 14px;">TOTAL KESELURUHAN:</td>
       <td style="text-align:center; padding: 12px 14px;">${totalQty} pcs</td>
@@ -1184,27 +1184,27 @@ function filterReportProducts() {
       <td style="text-align:right; color:var(--coffee); padding: 12px 14px;">${overallMargin}%</td>
     </tr>
   `;
-}
-
-function renderReportExpensesBreakdown(expensesByCategory, totalExpenses) {
-  const tbody = document.getElementById('reportExpensesBreakdownBody');
-  const tfoot = document.getElementById('reportExpensesBreakdownFoot');
-  if (!tbody) return;
-
-  if (expensesByCategory.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: #927568; padding: 20px;">Tidak ada catatan beban operasional pada bulan/periode ini.</td></tr>`;
-    if (tfoot) tfoot.innerHTML = '';
-    return;
   }
 
-  let sumCnt = 0;
-  let sumAmt = 0;
+function renderReportExpensesBreakdown(expensesByCategory, totalExpenses) {
+      const tbody = document.getElementById('reportExpensesBreakdownBody');
+      const tfoot = document.getElementById('reportExpensesBreakdownFoot');
+      if (!tbody) return;
 
-  tbody.innerHTML = expensesByCategory.map((exp, idx) => {
-    sumCnt += Number(exp.count || 0);
-    sumAmt += Number(exp.amount || 0);
-    const pct = totalExpenses > 0 ? ((exp.amount / totalExpenses) * 100).toFixed(1) : 0;
-    return `
+      if (expensesByCategory.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: #927568; padding: 20px;">Tidak ada catatan beban operasional pada bulan/periode ini.</td></tr>`;
+        if (tfoot) tfoot.innerHTML = '';
+        return;
+      }
+
+      let sumCnt = 0;
+      let sumAmt = 0;
+
+      tbody.innerHTML = expensesByCategory.map((exp, idx) => {
+        sumCnt += Number(exp.count || 0);
+        sumAmt += Number(exp.amount || 0);
+        const pct = totalExpenses > 0 ? ((exp.amount / totalExpenses) * 100).toFixed(1) : 0;
+        return `
       <tr>
         <td style="text-align:center; color:#8c7365;">${idx + 1}</td>
         <td><b style="color:var(--coffee);">${esc(exp.category)}</b></td>
@@ -1213,10 +1213,10 @@ function renderReportExpensesBreakdown(expensesByCategory, totalExpenses) {
         <td style="text-align:right; font-weight:700; color:var(--coffee);">${pct}%</td>
       </tr>
     `;
-  }).join('');
+      }).join('');
 
-  if (tfoot) {
-    tfoot.innerHTML = `
+      if (tfoot) {
+        tfoot.innerHTML = `
       <tr>
         <td colspan="2" style="text-align:right; padding:12px 14px;">TOTAL PENGELUARAN:</td>
         <td style="text-align:center; padding:12px 14px;">${sumCnt} kali</td>
@@ -1224,60 +1224,60 @@ function renderReportExpensesBreakdown(expensesByCategory, totalExpenses) {
         <td style="text-align:right; color:var(--coffee); padding:12px 14px;">100%</td>
       </tr>
     `;
-  }
-}
+      }
+    }
 
 function renderReportDebtSection(debtReport = {}, finSummary = {}) {
-  const totalLoan = Number(debtReport.totalLoan || 0);
-  const totalPaid = Number(debtReport.totalPaid || 0);
-  const remaining = Number(debtReport.remainingBalance || 0);
-  const periodPaid = Number(debtReport.periodPaymentsTotal || 0);
-  const netProfit = Number(finSummary.netProfit || 0);
-  const freeCashflow = netProfit - periodPaid;
+      const totalLoan = Number(debtReport.totalLoan || 0);
+      const totalPaid = Number(debtReport.totalPaid || 0);
+      const remaining = Number(debtReport.remainingBalance || 0);
+      const periodPaid = Number(debtReport.periodPaymentsTotal || 0);
+      const netProfit = Number(finSummary.netProfit || 0);
+      const freeCashflow = netProfit - periodPaid;
 
-  const elLoan = document.getElementById('rep-total-debt');
-  const elPaid = document.getElementById('rep-total-debt-paid');
-  const elRem = document.getElementById('rep-total-debt-remaining');
-  const elPeriodPaid = document.getElementById('rep-period-debt-paid');
+      const elLoan = document.getElementById('rep-total-debt');
+      const elPaid = document.getElementById('rep-total-debt-paid');
+      const elRem = document.getElementById('rep-total-debt-remaining');
+      const elPeriodPaid = document.getElementById('rep-period-debt-paid');
 
-  if (elLoan) elLoan.innerText = rupiah(totalLoan);
-  if (elPaid) elPaid.innerText = rupiah(totalPaid);
-  if (elRem) elRem.innerText = rupiah(remaining);
-  if (elPeriodPaid) elPeriodPaid.innerText = rupiah(periodPaid);
+      if (elLoan) elLoan.innerText = rupiah(totalLoan);
+      if (elPaid) elPaid.innerText = rupiah(totalPaid);
+      if (elRem) elRem.innerText = rupiah(remaining);
+      if (elPeriodPaid) elPeriodPaid.innerText = rupiah(periodPaid);
 
-  const elCfNetProfit = document.getElementById('rep-cf-net-profit');
-  const elCfDebtPaid = document.getElementById('rep-cf-debt-paid');
-  const elCfFree = document.getElementById('rep-cf-free-cashflow');
-  const elCfStatus = document.getElementById('rep-cf-status-badge');
+      const elCfNetProfit = document.getElementById('rep-cf-net-profit');
+      const elCfDebtPaid = document.getElementById('rep-cf-debt-paid');
+      const elCfFree = document.getElementById('rep-cf-free-cashflow');
+      const elCfStatus = document.getElementById('rep-cf-status-badge');
 
-  if (elCfNetProfit) elCfNetProfit.innerText = rupiah(netProfit);
-  if (elCfDebtPaid) elCfDebtPaid.innerText = rupiah(periodPaid);
-  if (elCfFree) {
-    elCfFree.innerText = rupiah(freeCashflow);
-    elCfFree.style.color = freeCashflow >= 0 ? 'var(--success)' : 'var(--danger)';
-  }
-  if (elCfStatus) {
-    if (periodPaid === 0 && totalLoan === 0) {
-      elCfStatus.innerHTML = `<span class="badge" style="background:#efe0c8; color:#6b4329;"><i class="fa-solid fa-circle-info"></i> Tidak Ada Cicilan</span>`;
-    } else if (freeCashflow >= 0) {
-      elCfStatus.innerHTML = `<span class="badge" style="background:#16a34a; color:#fff;"><i class="fa-solid fa-circle-check"></i> Cash Flow Sehat (Laba menutup cicilan)</span>`;
-    } else {
-      elCfStatus.innerHTML = `<span class="badge" style="background:#ef4444; color:#fff;"><i class="fa-solid fa-triangle-exclamation"></i> Defisit Kas (Cicilan melebihi laba toko)</span>`;
-    }
-  }
+      if (elCfNetProfit) elCfNetProfit.innerText = rupiah(netProfit);
+      if (elCfDebtPaid) elCfDebtPaid.innerText = rupiah(periodPaid);
+      if (elCfFree) {
+        elCfFree.innerText = rupiah(freeCashflow);
+        elCfFree.style.color = freeCashflow >= 0 ? 'var(--success)' : 'var(--danger)';
+      }
+      if (elCfStatus) {
+        if (periodPaid === 0 && totalLoan === 0) {
+          elCfStatus.innerHTML = `<span class="badge" style="background:#efe0c8; color:#6b4329;"><i class="fa-solid fa-circle-info"></i> Tidak Ada Cicilan</span>`;
+        } else if (freeCashflow >= 0) {
+          elCfStatus.innerHTML = `<span class="badge" style="background:#16a34a; color:#fff;"><i class="fa-solid fa-circle-check"></i> Cash Flow Sehat (Laba menutup cicilan)</span>`;
+        } else {
+          elCfStatus.innerHTML = `<span class="badge" style="background:#ef4444; color:#fff;"><i class="fa-solid fa-triangle-exclamation"></i> Defisit Kas (Cicilan melebihi laba toko)</span>`;
+        }
+      }
 
-  const debtTbody = document.getElementById('reportDebtsTableBody');
-  const debtsList = debtReport.debtsList || [];
-  if (debtTbody) {
-    if (debtsList.length === 0) {
-      debtTbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #927568; padding: 20px;">Tidak ada data pinjaman modal usaha.</td></tr>`;
-    } else {
-      debtTbody.innerHTML = debtsList.map(d => {
-        const isPaid = (d.status || '').toLowerCase() === 'paid off' || (Number(d.loanAmount) > 0 && Number(d.remainingBalance) <= 0);
-        const statusBadge = isPaid
-          ? `<span class="badge" style="background:#16a34a; color:#fff; font-size:10px;"><i class="fa-solid fa-circle-check"></i> Lunas</span>`
-          : `<span class="badge" style="background:#d97706; color:#fff; font-size:10px;"><i class="fa-solid fa-clock"></i> Aktif</span>`;
-        return `
+      const debtTbody = document.getElementById('reportDebtsTableBody');
+      const debtsList = debtReport.debtsList || [];
+      if (debtTbody) {
+        if (debtsList.length === 0) {
+          debtTbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #927568; padding: 20px;">Tidak ada data pinjaman modal usaha.</td></tr>`;
+        } else {
+          debtTbody.innerHTML = debtsList.map(d => {
+            const isPaid = (d.status || '').toLowerCase() === 'paid off' || (Number(d.loanAmount) > 0 && Number(d.remainingBalance) <= 0);
+            const statusBadge = isPaid
+              ? `<span class="badge" style="background:#16a34a; color:#fff; font-size:10px;"><i class="fa-solid fa-circle-check"></i> Lunas</span>`
+              : `<span class="badge" style="background:#d97706; color:#fff; font-size:10px;"><i class="fa-solid fa-clock"></i> Aktif</span>`;
+            return `
           <tr>
             <td><b style="color:var(--coffee);">${esc(d.creditorName)}</b><br><small style="color:#8c7365;">${esc(d.debtNo)}</small></td>
             <td style="white-space:nowrap;">${esc(d.loanDate)}</td>
@@ -1288,17 +1288,17 @@ function renderReportDebtSection(debtReport = {}, finSummary = {}) {
             <td style="text-align:center;">${statusBadge}</td>
           </tr>
         `;
-      }).join('');
-    }
-  }
+          }).join('');
+        }
+      }
 
-  const payTbody = document.getElementById('reportPeriodPaymentsBody');
-  const periodPayments = debtReport.periodPayments || [];
-  if (payTbody) {
-    if (periodPayments.length === 0) {
-      payTbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #927568; padding: 20px;">Tidak ada pembayaran cicilan hutang pada periode ini.</td></tr>`;
-    } else {
-      payTbody.innerHTML = periodPayments.map((p, idx) => `
+      const payTbody = document.getElementById('reportPeriodPaymentsBody');
+      const periodPayments = debtReport.periodPayments || [];
+      if (payTbody) {
+        if (periodPayments.length === 0) {
+          payTbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #927568; padding: 20px;">Tidak ada pembayaran cicilan hutang pada periode ini.</td></tr>`;
+        } else {
+          payTbody.innerHTML = periodPayments.map((p, idx) => `
         <tr>
           <td style="text-align:center; color:#8c7365;">${idx + 1}</td>
           <td style="white-space:nowrap;">${esc(p.paymentDate)}</td>
@@ -1308,290 +1308,290 @@ function renderReportDebtSection(debtReport = {}, finSummary = {}) {
           <td><span class="badge" style="background:#efe0c8; color:#6b4329; font-size:10px;">${esc(p.paymentMethod)}</span> ${esc(p.notes || '')}</td>
         </tr>
       `).join('');
+        }
+      }
     }
-  }
-}
 
 function renderReportCashSection(cashReport = {}) {
-  const drawerBal = Number(cashReport.drawerCashBalance || 0);
-  const bankBal = Number(cashReport.bankBalance || 0);
-  const totalBal = Number(cashReport.totalLiquidCash != null ? cashReport.totalLiquidCash : (drawerBal + bankBal));
+      const drawerBal = Number(cashReport.drawerCashBalance || 0);
+      const bankBal = Number(cashReport.bankBalance || 0);
+      const totalBal = Number(cashReport.totalLiquidCash != null ? cashReport.totalLiquidCash : (drawerBal + bankBal));
 
-  const flow = cashReport.periodFlow || {};
-  const cashIn = Number(flow.cashIn || 0);
-  const qrisIn = Number(flow.qrisIn || 0);
-  const cashLoan = Number(flow.cashLoan || 0);
-  const bankLoan = Number(flow.bankLoan || 0);
-  const totalIn = Number(flow.totalIn != null ? flow.totalIn : (cashIn + qrisIn + cashLoan + bankLoan));
+      const flow = cashReport.periodFlow || {};
+      const cashIn = Number(flow.cashIn || 0);
+      const qrisIn = Number(flow.qrisIn || 0);
+      const cashLoan = Number(flow.cashLoan || 0);
+      const bankLoan = Number(flow.bankLoan || 0);
+      const totalIn = Number(flow.totalIn != null ? flow.totalIn : (cashIn + qrisIn + cashLoan + bankLoan));
 
-  const cashExp = Number(flow.cashExpense || 0);
-  const bankExp = Number(flow.bankExpense || 0);
-  const cashDebt = Number(flow.cashDebtPaid || 0);
-  const bankDebt = Number(flow.bankDebtPaid || 0);
-  const cashToBank = Number(flow.cashToBank || 0);
-  const totalOut = Number(flow.totalOut != null ? flow.totalOut : (cashExp + bankExp + cashDebt + bankDebt));
+      const cashExp = Number(flow.cashExpense || 0);
+      const bankExp = Number(flow.bankExpense || 0);
+      const cashDebt = Number(flow.cashDebtPaid || 0);
+      const bankDebt = Number(flow.bankDebtPaid || 0);
+      const cashToBank = Number(flow.cashToBank || 0);
+      const totalOut = Number(flow.totalOut != null ? flow.totalOut : (cashExp + bankExp + cashDebt + bankDebt));
 
-  const drawerNet = Number(flow.drawerNet != null ? flow.drawerNet : (cashIn + cashLoan - (cashExp + cashDebt + cashToBank)));
-  const bankNet = Number(flow.bankNet != null ? flow.bankNet : (qrisIn + bankLoan + cashToBank - (bankExp + bankDebt)));
-  const periodNet = Number(flow.periodNet != null ? flow.periodNet : (totalIn - totalOut));
+      const drawerNet = Number(flow.drawerNet != null ? flow.drawerNet : (cashIn + cashLoan - (cashExp + cashDebt + cashToBank)));
+      const bankNet = Number(flow.bankNet != null ? flow.bankNet : (qrisIn + bankLoan + cashToBank - (bankExp + bankDebt)));
+      const periodNet = Number(flow.periodNet != null ? flow.periodNet : (totalIn - totalOut));
 
-  const elDrawerBal = document.getElementById('rep-cash-drawer-balance');
-  const elBankBal = document.getElementById('rep-cash-bank-balance');
-  const elTotalBal = document.getElementById('rep-cash-total-balance');
+      const elDrawerBal = document.getElementById('rep-cash-drawer-balance');
+      const elBankBal = document.getElementById('rep-cash-bank-balance');
+      const elTotalBal = document.getElementById('rep-cash-total-balance');
 
-  if (elDrawerBal) elDrawerBal.innerText = rupiah(drawerBal);
-  if (elBankBal) elBankBal.innerText = rupiah(bankBal);
-  if (elTotalBal) elTotalBal.innerText = rupiah(totalBal);
+      if (elDrawerBal) elDrawerBal.innerText = rupiah(drawerBal);
+      if (elBankBal) elBankBal.innerText = rupiah(bankBal);
+      if (elTotalBal) elTotalBal.innerText = rupiah(totalBal);
 
-  const elTotalIn = document.getElementById('rep-cashflow-total-in');
-  const elTotalOut = document.getElementById('rep-cashflow-total-out');
-  const elPeriodNet = document.getElementById('rep-cashflow-period-net');
-  const elNetBadge = document.getElementById('rep-cashflow-net-badge');
+      const elTotalIn = document.getElementById('rep-cashflow-total-in');
+      const elTotalOut = document.getElementById('rep-cashflow-total-out');
+      const elPeriodNet = document.getElementById('rep-cashflow-period-net');
+      const elNetBadge = document.getElementById('rep-cashflow-net-badge');
 
-  if (elTotalIn) elTotalIn.innerText = rupiah(totalIn);
-  if (elTotalOut) elTotalOut.innerText = rupiah(totalOut);
-  if (elPeriodNet) {
-    elPeriodNet.innerText = (periodNet >= 0 ? '+' : '') + rupiah(periodNet);
-    elPeriodNet.style.color = periodNet >= 0 ? 'var(--success)' : 'var(--danger)';
-  }
+      if (elTotalIn) elTotalIn.innerText = rupiah(totalIn);
+      if (elTotalOut) elTotalOut.innerText = rupiah(totalOut);
+      if (elPeriodNet) {
+        elPeriodNet.innerText = (periodNet >= 0 ? '+' : '') + rupiah(periodNet);
+        elPeriodNet.style.color = periodNet >= 0 ? 'var(--success)' : 'var(--danger)';
+      }
 
-  if (elNetBadge) {
-    if (periodNet > 0) {
-      elNetBadge.innerHTML = `<span class="badge" style="background:#16a34a; color:#fff; font-size:11px;"><i class="fa-solid fa-arrow-trend-up"></i> Surplus Kas (+${rupiah(periodNet)})</span>`;
-    } else if (periodNet < 0) {
-      elNetBadge.innerHTML = `<span class="badge" style="background:#ef4444; color:#fff; font-size:11px;"><i class="fa-solid fa-arrow-trend-down"></i> Defisit Kas (${rupiah(periodNet)})</span>`;
-    } else {
-      elNetBadge.innerHTML = `<span class="badge" style="background:#6b7280; color:#fff; font-size:11px;"><i class="fa-solid fa-equals"></i> Kas Berimbang</span>`;
+      if (elNetBadge) {
+        if (periodNet > 0) {
+          elNetBadge.innerHTML = `<span class="badge" style="background:#16a34a; color:#fff; font-size:11px;"><i class="fa-solid fa-arrow-trend-up"></i> Surplus Kas (+${rupiah(periodNet)})</span>`;
+        } else if (periodNet < 0) {
+          elNetBadge.innerHTML = `<span class="badge" style="background:#ef4444; color:#fff; font-size:11px;"><i class="fa-solid fa-arrow-trend-down"></i> Defisit Kas (${rupiah(periodNet)})</span>`;
+        } else {
+          elNetBadge.innerHTML = `<span class="badge" style="background:#6b7280; color:#fff; font-size:11px;"><i class="fa-solid fa-equals"></i> Kas Berimbang</span>`;
+        }
+      }
+
+      const elFlowCashIn = document.getElementById('rep-flow-cash-in');
+      const elFlowQrisIn = document.getElementById('rep-flow-qris-in');
+      const elFlowCashLoan = document.getElementById('rep-flow-cash-loan');
+      const elFlowBankLoan = document.getElementById('rep-flow-bank-loan');
+      const elFlowCashExp = document.getElementById('rep-flow-cash-exp');
+      const elFlowBankExp = document.getElementById('rep-flow-bank-exp');
+      const elFlowCashDebt = document.getElementById('rep-flow-cash-debt');
+      const elFlowBankDebt = document.getElementById('rep-flow-bank-debt');
+      const elFlowCashToBank = document.getElementById('rep-flow-cash-tobank');
+      const elFlowDrawerAdj = document.getElementById('rep-flow-drawer-adj');
+      const elFlowBankAdj = document.getElementById('rep-flow-bank-adj');
+      const elFlowDrawerNet = document.getElementById('rep-flow-drawer-net');
+      const elFlowBankNet = document.getElementById('rep-flow-bank-net');
+
+      const drawerAdj = Number(flow.drawerAdj || 0);
+      const bankAdj = Number(flow.bankAdj || 0);
+
+      if (elFlowCashIn) elFlowCashIn.innerText = rupiah(cashIn);
+      if (elFlowQrisIn) elFlowQrisIn.innerText = rupiah(qrisIn);
+      if (elFlowCashLoan) elFlowCashLoan.innerText = rupiah(cashLoan);
+      if (elFlowBankLoan) elFlowBankLoan.innerText = rupiah(bankLoan);
+      if (elFlowCashExp) elFlowCashExp.innerText = rupiah(cashExp);
+      if (elFlowBankExp) elFlowBankExp.innerText = rupiah(bankExp);
+      if (elFlowCashDebt) elFlowCashDebt.innerText = rupiah(cashDebt);
+      if (elFlowBankDebt) elFlowBankDebt.innerText = rupiah(bankDebt);
+      if (elFlowCashToBank) elFlowCashToBank.innerText = rupiah(cashToBank);
+      if (elFlowDrawerAdj) elFlowDrawerAdj.innerText = (drawerAdj >= 0 ? '+' : '') + rupiah(drawerAdj);
+      if (elFlowBankAdj) elFlowBankAdj.innerText = (bankAdj >= 0 ? '+' : '') + rupiah(bankAdj);
+
+      if (elFlowDrawerNet) {
+        elFlowDrawerNet.innerText = (drawerNet >= 0 ? '+' : '') + rupiah(drawerNet);
+        elFlowDrawerNet.style.color = drawerNet >= 0 ? 'var(--success)' : 'var(--danger)';
+      }
+      if (elFlowBankNet) {
+        elFlowBankNet.innerText = (bankNet >= 0 ? '+' : '') + rupiah(bankNet);
+        elFlowBankNet.style.color = bankNet >= 0 ? 'var(--success)' : 'var(--danger)';
+      }
     }
-  }
-
-  const elFlowCashIn = document.getElementById('rep-flow-cash-in');
-  const elFlowQrisIn = document.getElementById('rep-flow-qris-in');
-  const elFlowCashLoan = document.getElementById('rep-flow-cash-loan');
-  const elFlowBankLoan = document.getElementById('rep-flow-bank-loan');
-  const elFlowCashExp = document.getElementById('rep-flow-cash-exp');
-  const elFlowBankExp = document.getElementById('rep-flow-bank-exp');
-  const elFlowCashDebt = document.getElementById('rep-flow-cash-debt');
-  const elFlowBankDebt = document.getElementById('rep-flow-bank-debt');
-  const elFlowCashToBank = document.getElementById('rep-flow-cash-tobank');
-  const elFlowDrawerAdj = document.getElementById('rep-flow-drawer-adj');
-  const elFlowBankAdj = document.getElementById('rep-flow-bank-adj');
-  const elFlowDrawerNet = document.getElementById('rep-flow-drawer-net');
-  const elFlowBankNet = document.getElementById('rep-flow-bank-net');
-
-  const drawerAdj = Number(flow.drawerAdj || 0);
-  const bankAdj = Number(flow.bankAdj || 0);
-
-  if (elFlowCashIn) elFlowCashIn.innerText = rupiah(cashIn);
-  if (elFlowQrisIn) elFlowQrisIn.innerText = rupiah(qrisIn);
-  if (elFlowCashLoan) elFlowCashLoan.innerText = rupiah(cashLoan);
-  if (elFlowBankLoan) elFlowBankLoan.innerText = rupiah(bankLoan);
-  if (elFlowCashExp) elFlowCashExp.innerText = rupiah(cashExp);
-  if (elFlowBankExp) elFlowBankExp.innerText = rupiah(bankExp);
-  if (elFlowCashDebt) elFlowCashDebt.innerText = rupiah(cashDebt);
-  if (elFlowBankDebt) elFlowBankDebt.innerText = rupiah(bankDebt);
-  if (elFlowCashToBank) elFlowCashToBank.innerText = rupiah(cashToBank);
-  if (elFlowDrawerAdj) elFlowDrawerAdj.innerText = (drawerAdj >= 0 ? '+' : '') + rupiah(drawerAdj);
-  if (elFlowBankAdj) elFlowBankAdj.innerText = (bankAdj >= 0 ? '+' : '') + rupiah(bankAdj);
-
-  if (elFlowDrawerNet) {
-    elFlowDrawerNet.innerText = (drawerNet >= 0 ? '+' : '') + rupiah(drawerNet);
-    elFlowDrawerNet.style.color = drawerNet >= 0 ? 'var(--success)' : 'var(--danger)';
-  }
-  if (elFlowBankNet) {
-    elFlowBankNet.innerText = (bankNet >= 0 ? '+' : '') + rupiah(bankNet);
-    elFlowBankNet.style.color = bankNet >= 0 ? 'var(--success)' : 'var(--danger)';
-  }
-}
 
 // =====================================================================
 // CSV EXPORTS (FULL, SALES MONTHLY, EXPENSES MONTHLY)
 // =====================================================================
 function triggerCsvDownload(csvText, filename) {
-  const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.setAttribute('href', url);
-  link.setAttribute('download', filename);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-}
+      const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', filename);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
 
 function downloadSalesReportCSV() {
-  if (!currentReportData) {
-    alert('Belum ada data laporan penjualan untuk di-export.');
-    return;
-  }
-  const mSales = currentReportData.monthlySales || [];
-  const items = getActiveSalesProductItems();
-  const ordersList = (currentReportData.salesOrders || []).filter(o => selectedSalesMonth === 'ALL' || o.month === selectedSalesMonth);
+      if (!currentReportData) {
+        alert('Belum ada data laporan penjualan untuk di-export.');
+        return;
+      }
+      const mSales = currentReportData.monthlySales || [];
+      const items = getActiveSalesProductItems();
+      const ordersList = (currentReportData.salesOrders || []).filter(o => selectedSalesMonth === 'ALL' || o.month === selectedSalesMonth);
 
-  let csv = 'DJACO COFFEE - LAPORAN PENJUALAN PER BULAN\n';
-  csv += `Periode;${reportStartDateVal} s/d ${reportEndDateVal}\n`;
-  csv += `Filter Bulan Detail;${selectedSalesMonth === 'ALL' ? 'Semua Bulan' : formatMonthLabelID(selectedSalesMonth)}\n`;
-  csv += `Tanggal Export;${new Date().toLocaleString('id-ID')}\n\n`;
+      let csv = 'DJACO COFFEE - LAPORAN PENJUALAN PER BULAN\n';
+      csv += `Periode;${reportStartDateVal} s/d ${reportEndDateVal}\n`;
+      csv += `Filter Bulan Detail;${selectedSalesMonth === 'ALL' ? 'Semua Bulan' : formatMonthLabelID(selectedSalesMonth)}\n`;
+      csv += `Tanggal Export;${new Date().toLocaleString('id-ID')}\n\n`;
 
-  csv += '=== BREAKDOWN PENJUALAN PER BULAN ===\n';
-  csv += 'Bulan;Jumlah Order;Qty Item;Penjualan Tunai (Rp);Penjualan QRIS (Rp);Total Omset (Rp);Total HPP (Rp);Laba Kotor (Rp);Margin (%)\n';
-  mSales.forEach(m => {
-    csv += `"${formatMonthLabelID(m.month)}";${m.orderCount};${m.qtySold};${m.cashSales};${m.qrisSales};${m.totalSales};${m.totalCogs};${m.grossProfit};${m.marginPct}%\n`;
-  });
-  csv += '\n';
+      csv += '=== BREAKDOWN PENJUALAN PER BULAN ===\n';
+      csv += 'Bulan;Jumlah Order;Qty Item;Penjualan Tunai (Rp);Penjualan QRIS (Rp);Total Omset (Rp);Total HPP (Rp);Laba Kotor (Rp);Margin (%)\n';
+      mSales.forEach(m => {
+        csv += `"${formatMonthLabelID(m.month)}";${m.orderCount};${m.qtySold};${m.cashSales};${m.qrisSales};${m.totalSales};${m.totalCogs};${m.grossProfit};${m.marginPct}%\n`;
+      });
+      csv += '\n';
 
-  csv += '=== RINCIAN PENJUALAN PER PRODUK ===\n';
-  csv += 'Product ID;Nama Produk;Kategori;Qty Terjual;HPP/Unit (Rp);Total Omset (Rp);Total HPP (Rp);Laba Kotor (Rp);Margin (%)\n';
-  items.forEach(item => {
-    csv += `"${item.productId}";"${(item.productName || '').replace(/;/g, ',')}";"${(item.category || '').replace(/;/g, ',')}";${item.qtySold};${item.cogsPerUnit};${item.totalSales};${item.totalCogs};${item.grossProfit};${item.marginPct}%\n`;
-  });
-  csv += '\n';
+      csv += '=== RINCIAN PENJUALAN PER PRODUK ===\n';
+      csv += 'Product ID;Nama Produk;Kategori;Qty Terjual;HPP/Unit (Rp);Total Omset (Rp);Total HPP (Rp);Laba Kotor (Rp);Margin (%)\n';
+      items.forEach(item => {
+        csv += `"${item.productId}";"${(item.productName || '').replace(/;/g, ',')}";"${(item.category || '').replace(/;/g, ',')}";${item.qtySold};${item.cogsPerUnit};${item.totalSales};${item.totalCogs};${item.grossProfit};${item.marginPct}%\n`;
+      });
+      csv += '\n';
 
-  csv += '=== DAFTAR TRANSAKSI PENJUALAN ===\n';
-  csv += 'Tanggal;Invoice;Pembeli;Item;Metode;Status;Total (Rp)\n';
-  ordersList.forEach(o => {
-    csv += `"${o.orderDate}";"${o.invoiceNo}";"${(o.customerName || '').replace(/;/g, ',')}";"${(o.itemsSummary || '').replace(/;/g, ',')}";"${o.paymentMethod}";"${o.status}";${o.total}\n`;
-  });
+      csv += '=== DAFTAR TRANSAKSI PENJUALAN ===\n';
+      csv += 'Tanggal;Invoice;Pembeli;Item;Metode;Status;Total (Rp)\n';
+      ordersList.forEach(o => {
+        csv += `"${o.orderDate}";"${o.invoiceNo}";"${(o.customerName || '').replace(/;/g, ',')}";"${(o.itemsSummary || '').replace(/;/g, ',')}";"${o.paymentMethod}";"${o.status}";${o.total}\n`;
+      });
 
-  triggerCsvDownload(csv, `Laporan_Penjualan_DjaCo_${reportStartDateVal}_sd_${reportEndDateVal}.csv`);
-  showToast('Laporan Penjualan CSV berhasil di-download!');
-}
+      triggerCsvDownload(csv, `Laporan_Penjualan_DjaCo_${reportStartDateVal}_sd_${reportEndDateVal}.csv`);
+      showToast('Laporan Penjualan CSV berhasil di-download!');
+    }
 
 function downloadExpensesReportCSV() {
-  if (!currentReportData) {
-    alert('Belum ada data laporan pengeluaran untuk di-export.');
-    return;
-  }
-  const mExp = currentReportData.monthlyExpenses || [];
-  const records = (currentReportData.expenseRecords || []).filter(r => selectedExpenseMonth === 'ALL' || r.month === selectedExpenseMonth);
+      if (!currentReportData) {
+        alert('Belum ada data laporan pengeluaran untuk di-export.');
+        return;
+      }
+      const mExp = currentReportData.monthlyExpenses || [];
+      const records = (currentReportData.expenseRecords || []).filter(r => selectedExpenseMonth === 'ALL' || r.month === selectedExpenseMonth);
 
-  let csv = 'DJACO COFFEE - LAPORAN PENGELUARAN PER BULAN\n';
-  csv += `Periode;${reportStartDateVal} s/d ${reportEndDateVal}\n`;
-  csv += `Filter Bulan Detail;${selectedExpenseMonth === 'ALL' ? 'Semua Bulan' : formatMonthLabelID(selectedExpenseMonth)}\n`;
-  csv += `Tanggal Export;${new Date().toLocaleString('id-ID')}\n\n`;
+      let csv = 'DJACO COFFEE - LAPORAN PENGELUARAN PER BULAN\n';
+      csv += `Periode;${reportStartDateVal} s/d ${reportEndDateVal}\n`;
+      csv += `Filter Bulan Detail;${selectedExpenseMonth === 'ALL' ? 'Semua Bulan' : formatMonthLabelID(selectedExpenseMonth)}\n`;
+      csv += `Tanggal Export;${new Date().toLocaleString('id-ID')}\n\n`;
 
-  csv += '=== BREAKDOWN PENGELUARAN PER BULAN ===\n';
-  csv += 'Bulan;Jumlah Catatan;Kas Laci (Rp);Transfer Bank (Rp);Total Pengeluaran (Rp);Porsi (%)\n';
-  mExp.forEach(m => {
-    csv += `"${formatMonthLabelID(m.month)}";${m.expenseCount};${m.cashSourceAmount};${m.bankSourceAmount};${m.totalAmount};${m.sharePct}%\n`;
-  });
-  csv += '\n';
+      csv += '=== BREAKDOWN PENGELUARAN PER BULAN ===\n';
+      csv += 'Bulan;Jumlah Catatan;Kas Laci (Rp);Transfer Bank (Rp);Total Pengeluaran (Rp);Porsi (%)\n';
+      mExp.forEach(m => {
+        csv += `"${formatMonthLabelID(m.month)}";${m.expenseCount};${m.cashSourceAmount};${m.bankSourceAmount};${m.totalAmount};${m.sharePct}%\n`;
+      });
+      csv += '\n';
 
-  csv += '=== DAFTAR RINCIAN ITEM PENGELUARAN ===\n';
-  csv += 'Tanggal;Bulan;Kategori;Keterangan;Sumber Dana;Nominal (Rp);Catatan\n';
-  records.forEach(r => {
-    csv += `"${r.expenseDate}";"${formatMonthLabelID(r.month)}";"${(r.category || '').replace(/;/g, ',')}";"${(r.title || '').replace(/;/g, ',')}";"${r.paymentSource}";${r.amount};"${(r.notes || '').replace(/;/g, ',')}"\n`;
-  });
+      csv += '=== DAFTAR RINCIAN ITEM PENGELUARAN ===\n';
+      csv += 'Tanggal;Bulan;Kategori;Keterangan;Sumber Dana;Nominal (Rp);Catatan\n';
+      records.forEach(r => {
+        csv += `"${r.expenseDate}";"${formatMonthLabelID(r.month)}";"${(r.category || '').replace(/;/g, ',')}";"${(r.title || '').replace(/;/g, ',')}";"${r.paymentSource}";${r.amount};"${(r.notes || '').replace(/;/g, ',')}"\n`;
+      });
 
-  triggerCsvDownload(csv, `Laporan_Pengeluaran_DjaCo_${reportStartDateVal}_sd_${reportEndDateVal}.csv`);
-  showToast('Laporan Pengeluaran CSV berhasil di-download!');
-}
+      triggerCsvDownload(csv, `Laporan_Pengeluaran_DjaCo_${reportStartDateVal}_sd_${reportEndDateVal}.csv`);
+      showToast('Laporan Pengeluaran CSV berhasil di-download!');
+    }
 
 function downloadReportsCSV() {
-  if (!currentReportData) {
-    alert('Belum ada data laporan untuk di-export.');
-    return;
-  }
+      if (!currentReportData) {
+        alert('Belum ada data laporan untuk di-export.');
+        return;
+      }
 
-  const fin = currentReportData.financialSummary || {};
-  const pay = currentReportData.paymentMethods || {};
-  const items = currentReportData.itemSales || [];
-  const expenses = currentReportData.expensesByCategory || [];
-  const mPL = currentReportData.monthlyPL || [];
-  const mSales = currentReportData.monthlySales || [];
-  const mExp = currentReportData.monthlyExpenses || [];
+      const fin = currentReportData.financialSummary || {};
+      const pay = currentReportData.paymentMethods || {};
+      const items = currentReportData.itemSales || [];
+      const expenses = currentReportData.expensesByCategory || [];
+      const mPL = currentReportData.monthlyPL || [];
+      const mSales = currentReportData.monthlySales || [];
+      const mExp = currentReportData.monthlyExpenses || [];
 
-  let csv = '';
-  csv += 'DJACO COFFEE - LAPORAN KEUANGAN, PENJUALAN & PENGELUARAN LENGKAP\n';
-  csv += `Periode;${reportStartDateVal} s/d ${reportEndDateVal}\n`;
-  csv += `Tanggal Export;${new Date().toLocaleString('id-ID')}\n\n`;
+      let csv = '';
+      csv += 'DJACO COFFEE - LAPORAN KEUANGAN, PENJUALAN & PENGELUARAN LENGKAP\n';
+      csv += `Periode;${reportStartDateVal} s/d ${reportEndDateVal}\n`;
+      csv += `Tanggal Export;${new Date().toLocaleString('id-ID')}\n\n`;
 
-  csv += '=== RINGKASAN EKSEKUTIF LABA RUGI (INCOME STATEMENT) ===\n';
-  csv += `Komponen;Nominal (Rp);Keterangan / Rasio\n`;
-  csv += `Total Penjualan Bersih (Net Sales);${fin.netSales || 0};${fin.completedOrders || 0} Transaksi Sukses\n`;
-  csv += `HPP Bahan Baku (COGS);${fin.totalCogs || 0};Biaya Bahan Baku Terpakai\n`;
-  csv += `Laba Kotor (Gross Profit);${fin.grossProfit || 0};Gross Margin: ${fin.grossMarginPct || 0}%\n`;
-  csv += `Beban Operasional Toko (Opex);${fin.totalExpenses || 0};Biaya Operasional\n`;
-  csv += `Laba Bersih Toko (Net Profit);${fin.netProfit || 0};Net Margin: ${fin.netMarginPct || 0}%\n\n`;
+      csv += '=== RINGKASAN EKSEKUTIF LABA RUGI (INCOME STATEMENT) ===\n';
+      csv += `Komponen;Nominal (Rp);Keterangan / Rasio\n`;
+      csv += `Total Penjualan Bersih (Net Sales);${fin.netSales || 0};${fin.completedOrders || 0} Transaksi Sukses\n`;
+      csv += `HPP Bahan Baku (COGS);${fin.totalCogs || 0};Biaya Bahan Baku Terpakai\n`;
+      csv += `Laba Kotor (Gross Profit);${fin.grossProfit || 0};Gross Margin: ${fin.grossMarginPct || 0}%\n`;
+      csv += `Beban Operasional Toko (Opex);${fin.totalExpenses || 0};Biaya Operasional\n`;
+      csv += `Laba Bersih Toko (Net Profit);${fin.netProfit || 0};Net Margin: ${fin.netMarginPct || 0}%\n\n`;
 
-  csv += '=== REKAP LABA RUGI (P&L) PER BULAN ===\n';
-  csv += 'Bulan;Order;Omset (Rp);HPP (Rp);Laba Kotor (Rp);Pengeluaran (Rp);Laba Bersih (Rp)\n';
-  mPL.forEach(m => {
-    csv += `"${formatMonthLabelID(m.month)}";${m.orderCount};${m.sales};${m.cogs};${m.grossProfit};${m.expenses};${m.netProfit}\n`;
-  });
-  csv += '\n';
+      csv += '=== REKAP LABA RUGI (P&L) PER BULAN ===\n';
+      csv += 'Bulan;Order;Omset (Rp);HPP (Rp);Laba Kotor (Rp);Pengeluaran (Rp);Laba Bersih (Rp)\n';
+      mPL.forEach(m => {
+        csv += `"${formatMonthLabelID(m.month)}";${m.orderCount};${m.sales};${m.cogs};${m.grossProfit};${m.expenses};${m.netProfit}\n`;
+      });
+      csv += '\n';
 
-  csv += '=== LAPORAN PENJUALAN PER BULAN ===\n';
-  csv += 'Bulan;Order;Qty Item;Tunai (Rp);QRIS (Rp);Total Omset (Rp);HPP (Rp);Laba Kotor (Rp);Margin (%)\n';
-  mSales.forEach(m => {
-    csv += `"${formatMonthLabelID(m.month)}";${m.orderCount};${m.qtySold};${m.cashSales};${m.qrisSales};${m.totalSales};${m.totalCogs};${m.grossProfit};${m.marginPct}%\n`;
-  });
-  csv += '\n';
+      csv += '=== LAPORAN PENJUALAN PER BULAN ===\n';
+      csv += 'Bulan;Order;Qty Item;Tunai (Rp);QRIS (Rp);Total Omset (Rp);HPP (Rp);Laba Kotor (Rp);Margin (%)\n';
+      mSales.forEach(m => {
+        csv += `"${formatMonthLabelID(m.month)}";${m.orderCount};${m.qtySold};${m.cashSales};${m.qrisSales};${m.totalSales};${m.totalCogs};${m.grossProfit};${m.marginPct}%\n`;
+      });
+      csv += '\n';
 
-  csv += '=== LAPORAN PENGELUARAN PER BULAN ===\n';
-  csv += 'Bulan;Catatan;Kas Laci (Rp);Transfer Bank (Rp);Total Pengeluaran (Rp);Porsi (%)\n';
-  mExp.forEach(m => {
-    csv += `"${formatMonthLabelID(m.month)}";${m.expenseCount};${m.cashSourceAmount};${m.bankSourceAmount};${m.totalAmount};${m.sharePct}%\n`;
-  });
-  csv += '\n';
+      csv += '=== LAPORAN PENGELUARAN PER BULAN ===\n';
+      csv += 'Bulan;Catatan;Kas Laci (Rp);Transfer Bank (Rp);Total Pengeluaran (Rp);Porsi (%)\n';
+      mExp.forEach(m => {
+        csv += `"${formatMonthLabelID(m.month)}";${m.expenseCount};${m.cashSourceAmount};${m.bankSourceAmount};${m.totalAmount};${m.sharePct}%\n`;
+      });
+      csv += '\n';
 
-  csv += '=== DISTRIBUSI METODE PEMBAYARAN ===\n';
-  csv += `Metode Pembayaran;Total Nominal (Rp);Jumlah Transaksi\n`;
-  csv += `QRIS Dinamis;${pay.qrisSales || 0};${pay.qrisCount || 0}\n`;
-  csv += `Pembayaran Tunai (Cash);${pay.cashSales || 0};${pay.cashCount || 0}\n\n`;
+      csv += '=== DISTRIBUSI METODE PEMBAYARAN ===\n';
+      csv += `Metode Pembayaran;Total Nominal (Rp);Jumlah Transaksi\n`;
+      csv += `QRIS Dinamis;${pay.qrisSales || 0};${pay.qrisCount || 0}\n`;
+      csv += `Pembayaran Tunai (Cash);${pay.cashSales || 0};${pay.cashCount || 0}\n\n`;
 
-  csv += '=== RINCIAN KINERJA PENJUALAN PER PRODUK ===\n';
-  csv += 'Product ID;Nama Produk;Kategori;Qty Terjual;HPP Per Unit (Rp);Total Omset (Rp);Total HPP (Rp);Laba Kotor (Rp);Margin (%)\n';
-  items.forEach(item => {
-    const cleanName = (item.productName || '').replace(/;/g, ',');
-    const cleanCat = (item.category || '').replace(/;/g, ',');
-    csv += `"${item.productId}";"${cleanName}";"${cleanCat}";${item.qtySold};${item.cogsPerUnit};${item.totalSales};${item.totalCogs};${item.grossProfit};${item.marginPct}%\n`;
-  });
-  csv += '\n';
+      csv += '=== RINCIAN KINERJA PENJUALAN PER PRODUK ===\n';
+      csv += 'Product ID;Nama Produk;Kategori;Qty Terjual;HPP Per Unit (Rp);Total Omset (Rp);Total HPP (Rp);Laba Kotor (Rp);Margin (%)\n';
+      items.forEach(item => {
+        const cleanName = (item.productName || '').replace(/;/g, ',');
+        const cleanCat = (item.category || '').replace(/;/g, ',');
+        csv += `"${item.productId}";"${cleanName}";"${cleanCat}";${item.qtySold};${item.cogsPerUnit};${item.totalSales};${item.totalCogs};${item.grossProfit};${item.marginPct}%\n`;
+      });
+      csv += '\n';
 
-  csv += '=== RINCIAN BEBAN OPERASIONAL PER KATEGORI ===\n';
-  csv += 'Kategori Beban;Jumlah Transaksi;Total Pengeluaran (Rp)\n';
-  expenses.forEach(e => {
-    csv += `"${e.category}";${e.count};${e.amount}\n`;
-  });
-  csv += '\n';
+      csv += '=== RINCIAN BEBAN OPERASIONAL PER KATEGORI ===\n';
+      csv += 'Kategori Beban;Jumlah Transaksi;Total Pengeluaran (Rp)\n';
+      expenses.forEach(e => {
+        csv += `"${e.category}";${e.count};${e.amount}\n`;
+      });
+      csv += '\n';
 
-  const cash = currentReportData.cashReport || {};
-  const cFlow = cash.periodFlow || {};
-  csv += '=== LAPORAN ARUS KAS & SALDO KAS USAHA ===\n';
-  csv += 'Komponen Kas;Nominal (Rp);Keterangan\n';
-  csv += `Saldo Kas Tunai Fisik (Laci Kasir);${cash.drawerCashBalance || 0};Uang Fisik di Toko Saat Ini\n`;
-  csv += `Saldo Rekening Bank & QRIS;${cash.bankBalance || 0};Saldo Rekening Usaha Saat Ini\n`;
-  csv += `Total Kas Likuid Usaha;${cash.totalLiquidCash || 0};Total Uang Kas Tersedia Saat Ini\n`;
-  csv += `Total Uang Kas Masuk Periode Ini;${cFlow.totalIn || 0};Penjualan Tunai + QRIS + Modal Pinjaman Masuk\n`;
-  csv += `Total Uang Kas Keluar Periode Ini;${cFlow.totalOut || 0};Beban Operasional + Cicilan Hutang\n`;
-  csv += `Arus Kas Bersih Periode Ini;${cFlow.periodNet || 0};Net Cash Flow Periode Ini\n\n`;
+      const cash = currentReportData.cashReport || {};
+      const cFlow = cash.periodFlow || {};
+      csv += '=== LAPORAN ARUS KAS & SALDO KAS USAHA ===\n';
+      csv += 'Komponen Kas;Nominal (Rp);Keterangan\n';
+      csv += `Saldo Kas Tunai Fisik (Laci Kasir);${cash.drawerCashBalance || 0};Uang Fisik di Toko Saat Ini\n`;
+      csv += `Saldo Rekening Bank & QRIS;${cash.bankBalance || 0};Saldo Rekening Usaha Saat Ini\n`;
+      csv += `Total Kas Likuid Usaha;${cash.totalLiquidCash || 0};Total Uang Kas Tersedia Saat Ini\n`;
+      csv += `Total Uang Kas Masuk Periode Ini;${cFlow.totalIn || 0};Penjualan Tunai + QRIS + Modal Pinjaman Masuk\n`;
+      csv += `Total Uang Kas Keluar Periode Ini;${cFlow.totalOut || 0};Beban Operasional + Cicilan Hutang\n`;
+      csv += `Arus Kas Bersih Periode Ini;${cFlow.periodNet || 0};Net Cash Flow Periode Ini\n\n`;
 
-  triggerCsvDownload(csv, `Laporan_Keuangan_DjaCo_${reportStartDateVal}_sd_${reportEndDateVal}.csv`);
-  showToast('Laporan CSV lengkap berhasil di-download!');
-}
+      triggerCsvDownload(csv, `Laporan_Keuangan_DjaCo_${reportStartDateVal}_sd_${reportEndDateVal}.csv`);
+      showToast('Laporan CSV lengkap berhasil di-download!');
+    }
 
 function printFinancialReport() {
-  document.body.classList.add('printing-report');
-  window.print();
-  window.onafterprint = () => {
-    document.body.classList.remove('printing-report');
-  };
-}
+      document.body.classList.add('printing-report');
+      window.print();
+      window.onafterprint = () => {
+        document.body.classList.remove('printing-report');
+      };
+    }
 
 // Expose functions globally
 window.switchReportSubtab = switchReportSubtab;
-window.jumpToMonthlyDetail = jumpToMonthlyDetail;
-window.setReportPeriod = setReportPeriod;
-window.applyCustomReportDates = applyCustomReportDates;
-window.selectSalesMonthFilter = selectSalesMonthFilter;
-window.onSalesMonthFilterChange = onSalesMonthFilterChange;
-window.selectExpenseMonthFilter = selectExpenseMonthFilter;
-window.onExpenseMonthFilterChange = onExpenseMonthFilterChange;
-window.filterReportProducts = filterReportProducts;
-window.renderReportSalesOrdersTable = renderReportSalesOrdersTable;
-window.renderReportExpenseItemsTable = renderReportExpenseItemsTable;
-window.downloadSalesReportCSV = downloadSalesReportCSV;
-window.downloadExpensesReportCSV = downloadExpensesReportCSV;
-window.downloadReportsCSV = downloadReportsCSV;
-window.printFinancialReport = printFinancialReport;
+  window.jumpToMonthlyDetail = jumpToMonthlyDetail;
+  window.setReportPeriod = setReportPeriod;
+  window.applyCustomReportDates = applyCustomReportDates;
+  window.selectSalesMonthFilter = selectSalesMonthFilter;
+  window.onSalesMonthFilterChange = onSalesMonthFilterChange;
+  window.selectExpenseMonthFilter = selectExpenseMonthFilter;
+  window.onExpenseMonthFilterChange = onExpenseMonthFilterChange;
+  window.filterReportProducts = filterReportProducts;
+  window.renderReportSalesOrdersTable = renderReportSalesOrdersTable;
+  window.renderReportExpenseItemsTable = renderReportExpenseItemsTable;
+  window.downloadSalesReportCSV = downloadSalesReportCSV;
+  window.downloadExpensesReportCSV = downloadExpensesReportCSV;
+  window.downloadReportsCSV = downloadReportsCSV;
+  window.printFinancialReport = printFinancialReport;

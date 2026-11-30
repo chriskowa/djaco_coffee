@@ -1,6 +1,8 @@
 // ---------------- QRIS GENERATOR ALGORITHM ----------------
     function parseTLV(s) {
       let a = [], i = 0;
+      while (i < s.length) {
+        let id = s.substr(i, 2), len = parseInt(s.substr(i + 2, 2), 10), val = s.substr(i + 4, len);
       while (i + 4 <= s.length) {
         let id = s.substr(i, 2), len = parseInt(s.substr(i + 2, 2), 10);
         if (isNaN(len) || len < 0 || i + 4 + len > s.length) break;
@@ -29,6 +31,9 @@
       const base = QRIS_STATIC.replace(/6304[0-9A-F]{4}$/i, ''), arr = parseTLV(base), out = [];
       let has54 = false;
       arr.forEach(x => {
+        if (x.id === '01') x.val = '12';
+        if (x.id === '54') { x.val = String(amount); has54 = true; }
+        if (x.id === '62') return;
         if (x.id === '01') { out.push({ id: '01', val: '12' }); return; }
         if (x.id === '54') { out.push({ id: '54', val: String(cleanAmt) }); has54 = true; return; }
         if (x.id === '62') {
@@ -37,6 +42,7 @@
           return;
         }
         out.push(x);
+        if (x.id === '53' && !has54) { out.push({ id: '54', val: String(amount) }); has54 = true; }
         if (x.id === '53' && !has54) { out.push({ id: '54', val: String(cleanAmt) }); has54 = true; }
       });
       const noCrc = buildTLV(out) + '6304';
@@ -56,6 +62,7 @@
 
     // ---------------- INVOICE & RECEIPT RENDERER ----------------
     function showAdminInvoiceModal(order) {
+      activeInvoiceOrder = order;
       const normalizedTotal = Number(order.total != null ? order.total : (order.netSales || 0));
       const normalizedOrder = {
         ...order,
@@ -66,12 +73,18 @@
 
       // Render receipt text inside .invoicebox
       const box = document.getElementById('adminInvoiceBox');
+      const orderDateStr = order.createdAt ? new Date(order.createdAt).toLocaleString('id-ID') : new Date().toLocaleString('id-ID');
+      const isCompleted = String(order.status || '').toLowerCase() === 'completed';
+      const displayStatus = isCompleted ? 'LUNAS / SELESAI' : (order.status || 'Pending');
+      const statusColor = isCompleted ? '#2e7d32' : (String(order.status || '').toLowerCase() === 'cancelled' ? '#c62828' : '#b45309');
       const rawDate = normalizedOrder.createdAt || normalizedOrder.date;
       const orderDateStr = rawDate ? new Date(rawDate).toLocaleString('id-ID') : new Date().toLocaleString('id-ID');
       const isCompleted = String(normalizedOrder.status || '').toLowerCase() === 'completed';
       const displayStatus = isCompleted ? 'LUNAS / SELESAI' : (normalizedOrder.status || 'Pending');
       const statusColor = isCompleted ? '#2e7d32' : (String(normalizedOrder.status || '').toLowerCase() === 'cancelled' ? '#c62828' : '#b45309');
 
+      const rawItems = Array.isArray(order.items) ? order.items : [];
+      const itemsRowsHtml = rawItems.map(it => {
       const itemsRowsHtml = normalizedOrder.items.map(it => {
         const itName = it.name || it.productName || 'Item Menu';
         const itQty = it.qty || 1;
@@ -87,6 +100,10 @@
       box.innerHTML = `
         <h3>DjaCo Coffee</h3>
         <div class="receipt-meta">
+          Invoice: <b>${order.invoiceNo}</b><br>
+          ${orderDateStr}<br>
+          Pembeli: ${order.customerName}<br>
+          Status: <b style="color:${statusColor};">${displayStatus}</b>
           Invoice: <b>${esc(normalizedOrder.invoiceNo || '-')}</b><br>
           ${esc(orderDateStr)}<br>
           Pembeli: ${esc(normalizedOrder.customerName || '-')}<br>
@@ -97,43 +114,57 @@
         
         <div class="receipt-row">
           <span>Subtotal</span>
+          <b>${rupiah(order.total)}</b>
           <b>${rupiah(normalizedTotal)}</b>
         </div>
         <div class="receipt-row">
           <span>Metode Pembayaran</span>
+          <b>${order.paymentMethod}</b>
           <b>${esc(normalizedOrder.paymentMethod || '-')}</b>
         </div>
         <div class="receipt-row" style="border-bottom:2px dashed #000; font-weight:bold;">
           <span>TOTAL</span>
+          <b>${rupiah(order.total)}</b>
           <b>${rupiah(normalizedTotal)}</b>
         </div>
+        ${order.notes ? `<div style="font-size:10px; margin-top:8px; font-style:italic;">Catatan: ${order.notes}</div>` : ''}
         ${normalizedOrder.notes ? `<div style="font-size:10px; margin-top:8px; font-style:italic;">Catatan: ${esc(normalizedOrder.notes)}</div>` : ''}
         <div class="receipt-meta" style="margin-top:15px; font-weight:bold;">
           Terima Kasih Atas Kunjungan Anda!
         </div>
       `;
 
+      // Render QRIS if Payment Method is QRIS
       // Render QRIS locally if Payment Method is QRIS
       const qrBox = document.getElementById('adminInvoiceQrBox');
       const downloadBtn = document.getElementById('adminDownloadQrisBtn');
 
+      if (order.paymentMethod === 'QRIS') {
       if (String(normalizedOrder.paymentMethod || '').toUpperCase() === 'QRIS') {
         qrBox.style.display = 'block';
+        downloadBtn.style.display = 'block';
         if (downloadBtn) downloadBtn.style.display = 'inline-flex';
 
+        const qrisPayload = qrisDynamic(order.total);
+        const qrUrl = 'https://quickchart.io/qr?text=' + encodeURIComponent(qrisPayload) + '&size=520&margin=1';
         const qrisPayload = qrisDynamic(normalizedTotal);
         const qrSrc = generateLocalQrImageSrc(qrisPayload);
 
+        document.getElementById('adminQrisImg').src = qrUrl;
+        document.getElementById('adminQrisAmount').innerText = rupiah(order.total);
         const imgEl = document.getElementById('adminQrisImg');
         if (imgEl) imgEl.src = qrSrc;
         const amtEl = document.getElementById('adminQrisAmount');
         if (amtEl) amtEl.innerText = rupiah(normalizedTotal);
       } else {
         qrBox.style.display = 'none';
+        downloadBtn.style.display = 'none';
         if (downloadBtn) downloadBtn.style.display = 'none';
       }
 
       // Setup WA receipt link
+      const waText = buildWaOrderLines(order).join('\n');
+      document.getElementById('adminWaLink').href = 'https://wa.me/' + (order.customerPhone !== '-' ? order.customerPhone.replace(/[^0-9]/g, '') : '') + '?text=' + encodeURIComponent(waText);
       const waText = buildWaOrderLines(normalizedOrder).join('\n');
       const rawPhone = String(normalizedOrder.customerPhone || '');
       const cleanPhone = rawPhone && rawPhone !== '-' ? rawPhone.replace(/[^0-9]/g, '') : '';
@@ -146,19 +177,25 @@
       const isCompleted = String(order.status || '').toLowerCase() === 'completed';
       const totalVal = Number(order.total != null ? order.total : (order.netSales || 0));
       const lines = [
+        `Halo ${order.customerName}, ini struk pembelian Anda di DjaCo Coffee:`,
         `Halo ${order.customerName || 'Pelanggan'}, ini struk pembelian Anda di DjaCo Coffee:`,
         '',
+        `No Invoice: ${order.invoiceNo}`,
         `No Invoice: ${order.invoiceNo || '-'}`,
         `Status: ${isCompleted ? 'LUNAS / SELESAI' : (order.status || 'Pending')}`,
+        `Metode: ${order.paymentMethod}`,
         `Metode: ${order.paymentMethod || '-'}`,
         ''
       ];
+      order.items.forEach(it => {
+        lines.push(`- ${it.name} x${it.qty}${it.optionsText ? ` (${it.optionsText})` : ''} = ${rupiah(it.subtotal || (it.qty * it.unitPrice))}`);
       (Array.isArray(order.items) ? order.items : []).forEach(it => {
         const itName = it.name || it.productName || 'Item Menu';
         const itQty = it.qty || 1;
         const itSub = Number(it.subtotal != null && it.subtotal > 0 ? it.subtotal : (itQty * Number(it.unitPrice || 0)));
         lines.push(`- ${itName} x${itQty}${it.optionsText ? ` (${it.optionsText})` : ''} = ${rupiah(itSub)}`);
       });
+      lines.push('', `Total: ${rupiah(order.total)}`);
       lines.push('', `Total: ${rupiah(totalVal)}`);
       if (order.notes) lines.push('', `Catatan: ${order.notes}`);
       lines.push('', 'Terima kasih sudah memesan! ☕');
@@ -170,12 +207,16 @@
       activeInvoiceOrder = null;
     }
 
+    async function downloadAdminQris() {
+      if (!activeInvoiceOrder || activeInvoiceOrder.paymentMethod !== 'QRIS') return;
     function printAdminReceipt() {
       if (!activeInvoiceOrder) return;
       document.body.classList.remove('printing-report');
       window.print();
     }
 
+      const qrisPayload = qrisDynamic(activeInvoiceOrder.total);
+      const qrUrl = 'https://quickchart.io/qr?text=' + encodeURIComponent(qrisPayload) + '&size=520&margin=1';
     async function downloadAdminReceiptImage() {
       if (!activeInvoiceOrder) return;
       const btn = document.getElementById('adminDownloadReceiptBtn');
@@ -186,6 +227,14 @@
       }
 
       try {
+        // Quietly log download to Sheets
+        await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'markQrisDownloaded',
+            invoiceNo: activeInvoiceOrder.invoiceNo,
+            transactionId: activeInvoiceOrder.transactionId
+          })
         if (!window.DjaCoQR || typeof window.DjaCoQR.renderReceiptCanvas !== 'function') {
           throw new Error('Modul generator struk belum siap. Silakan muat ulang halaman.');
         }
@@ -250,13 +299,16 @@
         const blob = await res.blob();
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
+        a.download = `QRIS-DjaCo-${activeInvoiceOrder.invoiceNo}.png`;
         a.download = `QRIS-DjaCo-${safeInv}.png`;
         document.body.appendChild(a);
         a.click();
         a.remove();
+        showToast("QRIS berhasil disimpan");
         setTimeout(() => URL.revokeObjectURL(a.href), 1500);
         showToast('QRIS berhasil disimpan');
       } catch (e) {
+        window.open(qrUrl, '_blank');
         console.error('Download QRIS failed:', e);
         showToast('Gagal menyimpan gambar QRIS', true);
       }
@@ -541,6 +593,7 @@
 
         // Close receipt modal if open with this order
         if (activeInvoiceOrder && activeInvoiceOrder.invoiceNo === invoiceNo) {
+          closeAdminInvoiceModal();
           closeInvoiceModal();
         }
 
