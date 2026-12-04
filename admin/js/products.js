@@ -230,9 +230,9 @@
               <div class="product-title">${p.name}</div>
               <p class="product-desc">${p.description || 'Tidak ada deskripsi.'}</p>
               
-              <div style="margin-top: 4px; display:flex; justify-content:space-between; align-items:center;">
+              <div style="margin-top: 6px; display:flex; justify-content:space-between; align-items:flex-start; gap: 10px;">
                 <span class="badge-stock ${stockClass}">${stockText}</span>
-                ${variantsLabel}
+                <div style="text-align: right; line-height: 1.3; min-width: 0;">${variantsLabel}</div>
               </div>
               
               <div class="product-details-row" style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(59,31,18,0.12);">
